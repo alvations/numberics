@@ -180,7 +180,7 @@
   // targeting copy always says how to tap (phones aim by tapping); with a keyboard it adds arrows + Enter and Esc.
   // Every line fits on one line at 375 px, so the hint never pushes the board down (craft #11, #13).
   var HINT = { smash: "Tap a tile to smash it.", swap: "Tap two neighbours to swap.", third: "Tap a 1 or a 2 to make a 3." };
-  var KHINT = { smash: "Tap a tile to smash it, or arrows + Enter.", swap: "Tap two neighbours, or arrows + Enter.",
+  var KHINT = { smash: "Tap a tile to smash, or arrows + Enter.", swap: "Tap 2 neighbours, or arrows + Enter.", // one line at 375 px (O-14)
                 third: "Tap a 1 or a 2, or arrows + Enter." };
   function targetHint() {
     var keys = desk || targeting.kbd, n = targeting.name;
@@ -277,7 +277,7 @@
   function reportEnd() {
     if (!state.over || ended) return;
     ended = true;
-    pills = pills.concat(report("end", { score: state.score, flushes: state.flushes, run: run() }));
+    pills = pills.concat(report("end", { score: state.score, flushes: state.flushes, tier: E.tierOf(state), run: run() }));
     if (T && !$("over").hidden) T.pills($("over-pills"), pills);
   }
 
@@ -364,7 +364,7 @@
     if (fl.length) { var bt = beat(STEP, fl, shown, map); end = bt.t; map = bt.map; }
     ids = map;
     if (!same(ids.map(Boolean), state.grid.map(Boolean))) rekey(); // never expected: the board is the truth
-    begin(settle(newBest, { flushes: fl.length, top: state.top, grid: state.grid.slice(), moves: state.moves, run: run() }));
+    begin(settle(newBest, { flushes: fl.length, top: state.top, grid: state.grid.slice(), moves: state.moves, tier: E.tierOf(state), run: run() }));
     tl.at(end, done);
 
     var joins = r.joins || []; // Easy and Medium only

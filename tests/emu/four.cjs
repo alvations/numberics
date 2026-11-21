@@ -42,7 +42,7 @@ module.exports = async function ({ browser, url, ck, shot }) {
   ck("R11/R16: an empty Record is a dimmed 'none'", (await p.textContent("#rec")) === "none" && await p.locator("#rec.none").count() === 1);
   ck("R6: H1 is the game name, the subtitle a plain tagline (TRIAGE4: no Numberics link)", (await p.textContent("h1")) === "Four" &&
      /^Four in a row.+\.$/.test((await p.textContent(".sub")).trim()) && await p.locator(".sub a").count() === 0);
-  ck("the rule stays in the hint line", /with two of yours/.test(await p.textContent("#hint")));
+  ck("the rule stays in the hint line, one line on phones (O-14; How to play has the rest)", /^Four in a row, or four that make ten\.$/.test(await p.textContent("#hint")) && /two of them yours/.test(await p.textContent("details.how")));
   await p.locator("#tray button").nth(1).click({ force: true });
   ck("R5: tapping an empty power-up explains it and how to earn it", /^Pop: Remove any disc.*Earn charges/.test(await p.textContent("#hint")),
      await p.textContent("#hint"));

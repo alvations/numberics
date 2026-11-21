@@ -79,3 +79,7 @@ section.more h2{ margin:0 0 10px; font-size:var(--fs-lg); }
   :root[data-text="large"] .board{ min-height:0; }
   :root[data-text="large"] .board:has(> .over:not([hidden])){ min-height:15.5rem; }
 }
+/* R6 fit: Nine keeps its hint band (a move, a tray explanation or a warning never moves the board, craft #11) over the
+   family's one-line lane; the always-there turn line itself is one line */
+#app > #hint{ min-height:2.7em; line-height:1.35; }
+@media (max-width:359px){ #app > #hint{ min-height:4.05em; } }

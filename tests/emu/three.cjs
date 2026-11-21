@@ -137,7 +137,7 @@ module.exports = async function ({ browser, url, ck, shot }) {
   await p.focus("#board");
   await p.keyboard.press("2");
   ck("keyboard arming shows a cursor on the first tile", await p.locator("#tiles .tile.cur").count() === 1 && /arrows \+ Enter/.test(await p.textContent("#hint")));
-  ck("craft #13: keyboard targeting copy still says how to tap", /^Tap a tile to smash it, or arrows \+ Enter\. Esc cancels\.$/.test(await p.textContent("#hint")), await p.textContent("#hint"));
+  ck("craft #13: keyboard targeting copy still says how to tap", /^Tap a tile to smash, or arrows \+ Enter\. Esc cancels\.$/.test(await p.textContent("#hint")), await p.textContent("#hint"));
   await shot(p, "kbd-targeting");
   await p.keyboard.press("ArrowRight"); await p.keyboard.press("ArrowDown");
   ck("arrows move the cursor, not the tiles", (await st(p)).grid[5] === 2 && await p.evaluate(() => { const c = document.querySelector(".tile.cur"); return c && c.textContent === "2"; }));
@@ -203,7 +203,7 @@ module.exports = async function ({ browser, url, ck, shot }) {
   ck("every targeting line starts with Tap", lines.every(([t]) => /^(Tap|Now tap) /.test(t)), JSON.stringify(lines));
   ck("phone copy says how to cancel by tapping; keyboard copy adds arrows + Enter and Esc", lines.slice(0, 4).every(([t]) => /Tap (Smash|Swap|Third) to cancel\.$/.test(t)) &&
     lines.slice(4).every(([t]) => /Esc cancels\.$/.test(t)) && lines.slice(4).filter(([t]) => /arrows \+ Enter/.test(t)).length === 3, JSON.stringify(lines));
-  ck("every targeting line fits the two-line hint band at 375 px (the board never moves)", lines.every(([, h]) => h < 45 && h === lines[0][1]), JSON.stringify(lines));
+  ck("every targeting line fits the one-line hint band at 375 px (O-14: the board never moves)", lines.every(([, h]) => h < 25 && h === lines[0][1]), JSON.stringify(lines));
   ck("tapping the armed button cancels", await p.locator("#board.targeting").count() === 0);
   await p.evaluate(() => { window.__three.desk = matchMedia("(hover: hover) and (pointer: fine)").matches; });
 
@@ -615,4 +615,23 @@ module.exports = async function ({ browser, url, ck, shot }) {
         flushes: 2, best: 54, used: 0, seed: 99, over: false, free: false, power: { undo: 1, smash: 0, swap: 0, third: 0 }, prev: null } },
     oldSwipe: "ArrowLeft", oldBest: "5,000", pop: false
   });
+
+  // the Hard trophy (O-13, docs/reviews/TROPHY-TIERS.md): the client sends the tier. A forged run of 9 flushes plus a
+  // board one swipe from its tenth earns "Colour storm" on Hard; the same state on Medium does not
+  for (const tier of ["hard", "medium"]) {
+    const seenT = (c, g) => c.addInitScript((id) => { try { const k = "numberics_progress_v1";
+      const o = JSON.parse(localStorage.getItem(k) || "null") || { v: 1, games: {}, howto: {}, daily: {} };
+      o.howto = o.howto || {}; o.howto[id] = true; localStorage.setItem(k, JSON.stringify(o)); } catch (e) { /* storage blocked */ } }, g);
+    const c9 = await browser.newContext({ viewport: { width: 375, height: 812 } }); await seenT(c9, "three");
+    const p9 = await c9.newPage(), e9 = []; p9.on("pageerror", e => e9.push(e.message));
+    await p9.goto(page);
+    await set(p9, FLUSH, { flushes: 9, score: 0, power: { undo: 0, smash: 0, swap: 0, third: 0 }, free: false });
+    await p9.evaluate((t) => { const s = window.__three.state; if (t === "hard") delete s.tier; else s.tier = t; window.__three.state = s; }, tier);
+    await p9.keyboard.press("ArrowLeft"); await p9.waitForTimeout(1200);
+    const r9 = await p9.evaluate(() => ({ flushes: window.__three.state.flushes, hard: window.NumbericsTrophies.has("thr_hard") }));
+    ck("Hard trophy (" + tier + "): the swipe made the tenth flush", r9.flushes === 10, JSON.stringify(r9));
+    ck("Hard trophy (" + tier + "): Colour storm " + (tier === "hard" ? "is earned" : "is not earned"), r9.hard === (tier === "hard"), JSON.stringify(r9));
+    ck("Hard trophy (" + tier + "): no page errors", e9.length === 0, e9.join(" | "));
+    await c9.close();
+  }
 };

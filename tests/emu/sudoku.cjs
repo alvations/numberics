@@ -331,8 +331,11 @@ module.exports = async function ({ browser, url, ck, shot }) {
   ck("Enter on a focused games-row link navigates (R17)", p.url() === target, p.url() + " vs " + target);
   await ctx.close();
 
-  // 12e. 320 wide: the tagline keeps one line (craft #3)
+  // 12e. 320 wide: the tagline keeps one line (craft #3); on a short phone it folds away (O-14, shared R6 fit)
   ({ ctx, p, errs } = await page({ viewport: { width: 320, height: 568 } }));
+  ck("320x568: the tagline folds away on a short phone (O-14)", await p.evaluate(() => getComputedStyle(document.querySelector(".sub")).display === "none"));
+  await ctx.close();
+  ({ ctx, p, errs } = await page({ viewport: { width: 320, height: 900 } }));
   ck("320px: the tagline fits on one line", await p.evaluate(() => { const s = document.querySelector(".sub"); return s.getClientRects().length && s.getBoundingClientRect().height < parseFloat(getComputedStyle(s).fontSize) * 2; }));
   await ctx.close();
 
@@ -613,9 +616,9 @@ module.exports = async function ({ browser, url, ck, shot }) {
     s.history = []; s.moves = 0; window.__sudoku.state = s; return s.puzzle.slice(27, 36).every(v => !v) && [0, 1, 2, 3, 4, 5, 6, 7, 8].every(r => !s.puzzle[r * 9 + 5]); });
   for (const [vw, vh, large] of [[390, 844, false], [320, 640, true], [1280, 860, false]]) {
     ({ ctx, p, errs } = await page({ viewport: { width: vw, height: vh } }, large ? () => { try { localStorage.setItem("numberics_settings_v1", JSON.stringify({ text: "large" })); } catch (e) { /* blocked */ } } : null));
-    const forged = await forgeEmpty(p), rc = await rowsCols(p);
+    const forged = await forgeEmpty(p), rc = await rowsCols(p); // a short screen (640 px) sizes the board so the pad stays in view (O-15): 24 px rows
     ck("B1 " + vw + " px" + (large ? " Larger text" : "") + ": a puzzle with an empty row and an empty column keeps nine equal rows and columns",
-      forged && rc.spread <= 1 && rc.min >= 28 && (!large || await p.evaluate(() => document.documentElement.dataset.text === "large")), JSON.stringify(rc));
+      forged && rc.spread <= 1 && rc.min >= (vh < 700 ? 24 : 28) && (!large || await p.evaluate(() => document.documentElement.dataset.text === "large")), JSON.stringify(rc));
     await shot(p, "b1-empty-" + vw);
     await ctx.close();
   }

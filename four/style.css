@@ -79,3 +79,14 @@ section.more{ margin:22px 0 8px; } section.more h2{ margin:0 0 10px; font-size:v
   :root[data-text="large"] .stat{ min-width:0; flex:1 1 auto; padding:6px 6px; }
   :root[data-text="large"] .stat > span{ letter-spacing:.03em; line-height:1.1; }
 }
+/* R6 fit (O-15): the height of everything that stays in view with the board on a screen up to 860 px tall (the top bar,
+   the rows above it and the controls under it), measured on the device matrix (tests/emu/devices.cjs); the board
+   shrinks only when the screen is shorter than it plus this (shared/theme.css "R6 fit") */
+:root{ --fit-chrome:375px; } :root[data-text="large"]{ --fit-chrome:421px; }
+@media (max-width:520px){ :root{ --fit-chrome:322px; } :root[data-text="large"]{ --fit-chrome:351px; } }
+@media (max-width:360px){ :root{ --fit-chrome:344px; } }
+.board.four{ --fit-ratio:calc(7 / 6); }
+/* R6 fit: Four keeps its hint band (a status line, a warning ring or the Tune picker never moves the board, craft #11)
+   over the family's one-line lane; the always-there rule itself is one line */
+#app > #hint{ min-height:max(2.8em, calc(var(--tap) + 4px)); line-height:1.4; }
+@media (max-width:360px){ #app > #hint{ min-height:calc(var(--tap) + 1.4em + 6px); } }
