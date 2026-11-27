@@ -2,7 +2,7 @@
  * Copyright 2026 alvations (Melon Lab)
  *
  * Numberics Fibonacci: 2584 with no ceiling. The pure engine. No DOM, no storage, no clock.
- * It is the Endless slide-and-merge core (../engine.js, make(rules)) with the 2584 rule set:
+ * It is the Endless slide-and-merge core (../two/engine.js, make(rules)) with the 2584 rule set:
  *   - tiles are Fibonacci numbers stored as INDICES: 1 shows 1, 2 shows 2, 3 shows 3, 4 shows 5,
  *     5 shows 8 ... (index i shows F(i+1) in the usual F(1) = F(2) = 1 numbering), so no overflow;
  *   - two tiles merge when they are consecutive in the sequence (|a - b| == 1), or both are 1;
@@ -14,10 +14,14 @@
  * Power-ups are Endless's exactly; Boost moves a tile to the next Fibonacci number, and a NEW
  * highest tile from 55 up (index 9) awards one. The floor was 34 until round 2: with the same bot
  * Fibonacci paid more rewards per game than Endless, so it moved up one step (docs/ROADMAP.md 1, 0a).
- * R2 (a power-up never earns one, including the swipe right after it) lives in ../engine.js.
+ * R2 (a power-up never earns one, including the swipe right after it) lives in ../two/engine.js.
+ * TIERS (O-13, as Two's O-12): newGame(seed, 4, tier). Hard is the rule above exactly (no tier field); Medium and Easy
+ * pay every honest join that makes a tile at least (top - reach) indices high, from 55 up (Easy from 34, RULES.floor),
+ * with RULES.reach below (measured with tools/sim-fibonacci.js, docs/DESIGN.md "Fibonacci tiers"). Every anti-farm rule
+ * is the core's.
  */
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory(require("../engine.js"));
+  if (typeof module === "object" && module.exports) module.exports = factory(require("../two/engine.js"));
   else root.NumbericsFibonacci = factory(root.Numberics);
 })(typeof self !== "undefined" ? self : this, function (Endless) {
   "use strict";
@@ -50,6 +54,12 @@
     value: value,
     label: label,
     awardFrom: AWARD_FROM_INDEX,
+    // tiers (O-13): rungs below the top tile a paying join may make. A Fibonacci rung is 1.618x, not Two's 2x, so it
+    // takes more rungs per tier step: Medium 1 (the top tile or the number below it), Easy 2. Hard is the old rule.
+    reach: { easy: 2, medium: 1, hard: -1 },
+    // TRIAGE6 S10: Easy's floor is 34 (index 8), one number below everyone else's 55, so Easy pays more from the opening
+    // (with 55 on every tier, the three tiers paid the same for the first 100 to 150 moves). Medium and Hard keep 55.
+    floor: { easy: 8 },
   };
 
   var api = Endless.make(RULES);

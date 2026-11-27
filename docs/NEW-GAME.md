@@ -1,6 +1,6 @@
 # Adding a game to Numberics
 
-Every game follows the same contract, so it looks and plays like Endless. Read `CLAUDE.md` and
+Every game follows the same contract, so it looks and plays like Two (`two/`). Read `CLAUDE.md` and
 `docs/ROADMAP.md` (your game's section and section 0a, power-ups) first.
 
 ## Files (all in `<id>/`, except the tests)
@@ -24,14 +24,16 @@ Every game follows the same contract, so it looks and plays like Endless. Read `
 <title>Numberics Seven</title>
 <meta name="description" content="One sentence.">
 <meta name="theme-color" content="#14151c">
-<link rel="icon" href="data:image/svg+xml,...a 7 in accent gold on #14151c, like the Endless icon...">
+<script src="../shared/boot.js"></script>
+<link rel="icon" href="data:image/svg+xml,...a 7 in accent gold on #14151c, like the Two icon...">
 <link rel="stylesheet" href="../shared/theme.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div id="topbar" class="topbar" data-root="../"></div>
 <main id="app">
   <header>
-    <div class="brand"><h1>Seven</h1><p class="sub">One short line in the Endless voice.</p></div>
+    <div class="brand"><h1>Seven</h1><p class="sub">One short line in the Two voice.</p></div>
     <div class="stats"><div class="stat"><span>Score</span><b id="score">0</b></div> ...</div>
   </header>
   <section id="tray" class="tray" aria-label="Power-ups"></section>
@@ -39,19 +41,30 @@ Every game follows the same contract, so it looks and plays like Endless. Read `
   <div id="board" class="board" tabindex="0" aria-label="..."> ... <div id="over" class="over" hidden>...</div></div>
   <div class="row"><button id="new" class="btn" type="button">New game</button></div>
   <p class="how">One or two lines: controls and the goal. Never spoil strategy.</p>
-  <nav id="games" class="games" data-root="../" data-current="seven" aria-label="Numberics games"></nav>
+  <section class="more" aria-labelledby="more">
+    <h2 id="more">More number games</h2>
+    <div id="games" class="cards" data-root="../" data-current="seven"></div>
+  </section>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </main>
 <script src="../shared/kit.js"></script>
+<script src="../shared/settings.js"></script>
+<script src="../shared/motion.js"></script>
+<script src="../shared/audio.js"></script>
+<script src="../shared/trophies.js"></script>
+<script src="../shared/progress.js"></script>
 <script src="../shared/power.js"></script>
 <script src="engine.js"></script>
+<script src="../shared/howto.js"></script>
 <script src="game.js"></script>
 <script src="../shared/nav.js"></script>
+<script src="../shared/ui.js"></script>
 </body>
 </html>
 ```
 Layout order is fixed: header (title + stats) -> power-up tray -> hint line -> board -> New game -> how-to ->
-games row. Turn-based games against the computer put the difficulty `.seg` row under the header.
+"More number games" with the game cards (shared/nav.js draws them; `data-current` marks this game, and it is how
+shared/audio.js knows a game page, where music may play, TRIAGE5 S2). The old text row `<nav class="games">` is gone. Turn-based games against the computer put the difficulty `.seg` row under the header.
 
 ## Rules that every game keeps
 - Power-ups (section 0a): `NumbericsPower.tray(...)` for the tray, `stock/award/spend` in the engine; start with
@@ -60,6 +73,13 @@ games row. Turn-based games against the computer put the difficulty `.seg` row u
 - Storage only through `NumbericsKit.store(key)` (key `numberics_<id>_v1`), validate what you load.
 - Reduced motion: no movement animation (opacity fades are fine). Respect it via CSS and `NumbericsKit.reducedMotion()`.
 - Guard every async UI callback (timers, animation ends) against a state change in between.
+- How to play: one call, `NumbericsUI.howto(id, { title: "<Game>", steps: [{ text, picture(el) }], saved })` at
+  DOMContentLoaded (shared/howto.js, loaded before game.js; TRIAGE4 D8). It titles the sheet "How to play <Game>", adds
+  Play, opens itself once on a first visit (never with a saved game) and labels the row's `data-howto` button
+  "Show the three steps". Never build the sheet or the first-visit check yourself.
+- Sounds: `NumbericsMotion.sfx(name, arg)` and `.buzz(kind)`, never a wrapper of your own. A sound-only beat is
+  `seq.sound(ms, fn)`; a new input calls `seq.finish(running)`, never `cancel()`, so pending sounds play at once, one of
+  each, and the new input's own sounds play with it (TRIAGE4 D7). `cancel()` is for resets (New game, load).
 - Phone first: works at 375px wide with a 16px gutter, no horizontal scroll; keyboard and touch both work.
 - No em-dashes, SPDX header on every file, no `eval`/`Function`, no external requests, no new fonts.
 - Colours only from theme tokens and `NumbericsKit.hue(level)`; the accent gold marks the player / success.

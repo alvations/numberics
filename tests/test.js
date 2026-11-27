@@ -2,7 +2,7 @@
  * Zero-dependency test runner: `node tests/test.js` */
 "use strict";
 const fs = require("fs"), path = require("path");
-const N = require("../engine.js");
+const N = require("../two/engine.js");
 let pass = 0, fail = 0;
 function t(name, fn) { try { fn(); pass++; } catch (e) { fail++; console.log("FAIL", name, "\n  ", e.message); } }
 function eq(a, b, m) { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error((m || "") + " got " + JSON.stringify(a) + " want " + JSON.stringify(b)); }
@@ -271,9 +271,11 @@ t("R15 (critic S2): a full stock says so; the reward is skipped, not lost silent
   const r = N.move(board([[5, 5, 0, 0], Z4, Z4, Z4], { top: 5, power: full }), "left");
   eq(r.milestones, [6]); eq(r.awarded, []); ok(r.full, "result flags the full stock"); eq(r.state.power, full);
   ok(!N.move(board([[5, 5, 0, 0], Z4, Z4, Z4], { top: 5 }), "left").full, "a normal award is not full");
-  const gsrc = fs.readFileSync(path.join(__dirname, "..", "game.js"), "utf8");
-  ok(/r\.full\) toast\("New tile " \+ N\.label\(top\) \+ "\. Power-ups full\.", "info"\)/.test(gsrc), "the client toasts it");
-  ok(/r\.marked\) toast\("New tile " \+ N\.label\(top\) \+ "\. Swapped and boosted tiles earn no reward\.", "info"\)/.test(gsrc), "and the marked case");
+  const gsrc = fs.readFileSync(path.join(__dirname, "..", "two", "game.js"), "utf8");
+  // news is "New tile 128" (a new top tile) or, on Easy and Medium, "Made 64" (a paying join below it; O-12)
+  ok(/var news = top >= N\.AWARD_FROM_LEVEL \? "New tile " \+ N\.label\(top\) : made \? "Made " \+ N\.label\(made\) : "";/.test(gsrc), "the news line");
+  ok(/r\.full\) toast\(news \+ "\. Power-ups full\.", "info"\)/.test(gsrc), "the client toasts it");
+  ok(/r\.marked\) toast\(news \+ "\. Swapped and boosted tiles earn no reward\.", "info"\)/.test(gsrc), "and the marked case");
 });
 // The R2 property (critic's method): the same moves with and without the power-up. After a Boost or a Swap, k = 0 to 5
 // neutral moves (legal in both lines, merging in neither: the dummy swipes that once laundered a reward), then each of
@@ -345,7 +347,8 @@ t("random play never corrupts the board (5000 moves)", () => {
 
 // ---- repo conventions (carried over from the melon-eight / cleo-guide lessons) ----
 const root = path.join(__dirname, "..");
-const files = ["engine.js", "game.js", "index.html", "style.css"].map(f => [f, fs.readFileSync(path.join(root, f), "utf8")]);
+// Two lives in two/ (O-9); the keys stay the bare file names so the checks below read as before
+const files = ["engine.js", "game.js", "index.html", "style.css"].map(f => [f, fs.readFileSync(path.join(root, "two", f), "utf8")]);
 t("no document.write anywhere", () => files.forEach(([f, s]) => ok(!/document\.write/.test(s), f)));
 t("no em-dashes anywhere in source", () => files.forEach(([f, s]) => ok(!/\u2014/.test(s), f)));
 t("every localStorage use sits inside a try block (storage may throw)", () => {
@@ -358,10 +361,43 @@ t("the content does not depend on a CDN", () => files.forEach(([f, s]) => ok(!/h
 
 // ---- round 1 fixes (docs/reviews/TRIAGE1.md): static guards for the page shell ----
 const src = Object.fromEntries(files);
-t("R6: H1 stays Numberics and the subtitle links to the games row", () => {
-  ok(/<h1>Numberics<\/h1>/.test(src["index.html"]), "H1");
-  ok(/<p class="sub">Endless\. There is no top tile\. <a href="#games">Nine more games below\.<\/a><\/p>/.test(src["index.html"]), "subtitle");
-  ok(/<nav id="games"/.test(src["index.html"]), "#games target");
+t("C1 rename (REDESIGN.md 3.1, 4.2): two/ is Two: title, H1, sub line, meta, favicon; no Endless left on the page", () => {
+  const h = src["index.html"];
+  ok(/<title>Numberics Two<\/title>/.test(h), "title");
+  ok(/<h1>Two<\/h1>/.test(h), "H1");
+  ok(/<p class="sub">Every tile is a power of two\. No top tile\.<\/p>/.test(h), "sub line");
+  ok(/<meta name="description" content="Two: 2048 with no top tile\. Every tile is a power of two;/.test(h), "meta description");
+  ok(/%3E2%3C\/text%3E/.test(h) && !/%E2%88%9E/.test(h), "favicon is a 2, not the infinity sign");
+  ok(!/endless/i.test(h), "no Endless on Two's page");
+  ok(!/Endless/.test(fs.readFileSync(path.join(root, "README.md"), "utf8").replace("Two was called Endless", "")), "README: Endless only in the one line on the old name");
+});
+t("C1 back-compat: Two keeps the numberics_endless_v1 save key and the replay fixture name, with the reason beside them", () => {
+  ok(/K\.store\("numberics_endless_v1"\)/.test(src["game.js"]), "save key");
+  ok(/Two was called Endless; the key is kept so saved games load/.test(src["game.js"]), "the comment at the key");
+  ok(fs.existsSync(path.join(__dirname, "fixtures", "endless-replay.json")), "replay fixture name");
+});
+t("O-9: Two has its own page in two/, like the other games: shared paths, home link, More number games under the game", () => {
+  const h = src["index.html"];
+  ok(/<div id="topbar" class="topbar" data-root="\.\.\/"><\/div>\s*<main id="app">/.test(h), "top bar, then the game");
+  ok(/<section class="more" aria-labelledby="more">\s*<h2 id="more">More number games<\/h2>\s*<div id="games" class="cards" data-root="\.\.\/" data-current="two"><\/div>\s*<\/section>/.test(h), "More number games, Two marked");
+  ok(h.indexOf('id="games"') < h.indexOf("</main>") && h.indexOf('id="games"') > h.indexOf("</details>"), "the cards sit under the game, inside main");
+  ok(!/class="layout"|<aside|id="today"|Ten number games/.test(h), "no side column, no Today card, no games-page heading");
+  ok(/<script src="\.\.\/shared\/boot\.js"><\/script>/.test(h) && /<link rel="stylesheet" href="style\.css">/.test(h), "boot from ../shared, Two's own CSS");
+  ok(/<script src="engine\.js"><\/script>/.test(h) && /<script src="game\.js"><\/script>/.test(h), "its own engine and client");
+  [...h.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m => m[1]).filter(f => /shared\//.test(f)).forEach(f => ok(/^\.\.\/shared\//.test(f), "shared from ../: " + f));
+  ok(/\.more\{ margin:22px 0 8px; \}/.test(src["style.css"]) && /\.more h2\{ margin:0 0 10px; font-size:var\(--fs-lg\); \}/.test(src["style.css"]), "the More section styled as on the other game pages");
+  ok(!/\.layout\{|\.side\b/.test(src["style.css"]), "the old side-column layout is gone");
+  ["engine.js", "game.js", "style.css"].forEach(f => ok(!fs.existsSync(path.join(root, f)), "no " + f + " left at the root"));
+});
+t("O-9: the root is the games page: top bar, Today, the heading, the cards, the footer line; no game", () => {
+  const h = fs.readFileSync(path.join(root, "index.html"), "utf8");
+  ok(/<title>Numberics<\/title>/.test(h), "title");
+  ok(/<div id="topbar" class="topbar" data-root=""><\/div>\s*<main id="app" class="home">\s*<section id="today" class="today"[^>]*><\/section>\s*<h1 id="more">Ten number games<\/h1>\s*<div id="games" class="cards" data-root=""[^>]*><\/div>\s*<p class="foot-note">Your scores and trophies stay on this device\. Nothing is sent anywhere\.<\/p>/.test(h), "top bar, Today, heading, cards, footer line (no lede, O-19)");
+  ok(!/data-current/.test(h), "no card is marked Playing");
+  ok(!/id="board"|id="tray"|id="score"|class="how"|data-howto|engine\.js|game\.js|power\.js|howto\.js|motion\.js/.test(h), "no board, stats, how-to or game scripts");
+  const css = fs.readFileSync(path.join(root, "home.css"), "utf8");
+  ok(/#app\.home\{ max-width:760px;/.test(css) && /#today\.today:empty\{ min-height:124px; \}/.test(css), "one column, Today keeps its height");
+  ok(!/\.cards\{|\.card\{|\.today\{/.test(css), "the cards and Today are the shared components as they are");
 });
 t("R5: the tray is the shared one (descriptions, aria-disabled, tap explains) and loads before game.js", () => {
   const h = src["index.html"];
@@ -375,14 +411,14 @@ t("R7/F2/F3: toast at the top with a neutral bad variant; warnings use it", () =
   ok(/\.toast\.bad\{/.test(src["style.css"]), "bad variant");
   ok(/toast\([^;]*"bad"\)/.test(src["game.js"]), "a warning passes bad");
 });
-t("R8/F7: darker scrim, New best line, gold best", () => {
-  ok(/\.over\{[^}]*rgba\(20,21,28,\.9[5-9]\d*\)/.test(src["style.css"]), "scrim .95 or darker");
+t("R8/F7 (REDESIGN.md 2.1 end card): a near-opaque blurred card, New best line, gold best", () => {
+  ok(/\.over\{[^}]*rgba\(18,19,26,\.9[5-9]\d*\)[^}]*color-mix\(in srgb, var\(--bg\) 9[2-9]%, transparent\)[^}]*backdrop-filter:blur\(3px\)/.test(src["style.css"]), "card: .95+ fallback, then 92%+ bg with blur");
   ok(/id="over-best" class="best" hidden>New best\.</.test(src["index.html"]), "New best line");
   ok(/\.over \.best\{/.test(src["style.css"]), "best style");
 });
-t("F5/F9: hover, press and gold link focus ring are mirrored from shared/theme.css", () => {
+t("F5/F9: hover, press and the gold focus ring (3px, REDESIGN.md 2.1) are mirrored from shared/theme.css", () => {
   ok(/\.btn:hover:not\(:disabled\)/.test(src["style.css"]) && /\.pw:active:not\(:disabled\)/.test(src["style.css"]), "hover/press");
-  ok(/a:focus-visible\{ outline:2px solid var\(--accent\)/.test(src["style.css"]), "link focus ring");
+  ok(/:focus-visible\{ outline:3px solid var\(--accent\)/.test(src["style.css"]), "focus ring on links and controls");
 });
 t("R9: Enter or Space on a focused button is left to the button", () => {
   ok(/\(e\.key === "Enter" \|\| e\.key === " "\) && \(tag === "BUTTON" \|\| tag === "A"\)\) return;/.test(src["game.js"]));
@@ -399,9 +435,33 @@ t("round 3: the help line says exactly how R2 works and names the number keys", 
   const how = src["index.html"].replace(/\s+/g, " ");
   ok(/Swapped and boosted tiles never earn a reward, and neither does the move right after a Smash, Swap or Boost\. Keys 1 to 4 use the power-ups\./.test(how), "help copy");
   ok(!/except on the move right after you use one/.test(how), "the old one-move copy is gone");
-  ok(/\.toast\.info\{/.test(src["style.css"]) && /--line:#33364a/.test(src["style.css"]), "info toast and --line mirrored");
+  ok(/\.toast\.info\{/.test(src["style.css"]) && /--line:#33384f/.test(src["style.css"]), "info toast and --line mirrored (the token block, tests/test-theme.js)");
 });
 
+t("D-Two motion (REDESIGN.md 5.3, 5.11, 5.12): a keyed layer, never a rebuilt board; motion read at each move", () => {
+  const g = src["game.js"], c = src["style.css"], th = fs.readFileSync(path.join(root, "shared", "theme.css"), "utf8");
+  ok(/M\.layer\(tilesEl,/.test(g) && /M\.track\(ids, r\.trace, r\.spawned, nextId\)/.test(g), "layer + track");
+  ok(!/tilesEl\.textContent\s*=/.test(g) && !/innerHTML/.test(g.replace(/body\.innerHTML/, "")), "the board's DOM is never rebuilt");
+  ok(!/var ANIM\b/.test(g) && !/K\.reducedMotion\(\)/.test(g), "no motion constant cached at load");
+  ok(/function flush\(\) \{ snd\.finish\(layer\.busy\(\)\); layer\.finish\(\); clearRing\(\); \}/.test(g) && !/snd\.cancel\(\)/.test(g) && /function doMove\(dir\) \{\s*flush\(\);/.test(g), "a new input finishes the running animation first");
+  const blk = (s, a, z) => s.slice(s.indexOf(a), s.indexOf(z) + z.length);
+  ok(blk(c, "/* ===== B2 motion", "/* ===== end B2 motion ===== */") === blk(th, "/* ===== B2 motion", "/* ===== end B2 motion ===== */"), "B2 block mirrored byte for byte");
+  ok(/:root\[data-motion="full"\]\{ --anim:var\(--m-slide\); \}/.test(c) && /:root\[data-motion="reduced"\]\{ --anim:0ms; \}/.test(c), "B1 motion lines");
+  ok(/:root\[data-motion="reduced"\] \.stat \.plus\{ animation:two-fadeout/.test(c) && /\.tiles\.nmm-reduced \.tile\.ring::after/.test(c), "+N and the ring only fade under reduced motion");
+});
+t("D-Two trophies, progress, how-to and music (REDESIGN.md 8.4, 3.5, 1.3, MUSIC.md)", () => {
+  const g = src["game.js"], h = src["index.html"];
+  ["move", "power", "end"].forEach(ev => ok(new RegExp('trophy\\("' + ev + '", (\\{|endData\\(\\)|quit\\))').test(g), "reports " + ev));
+  // TRIAGE6 S11, S13: the move and end reports carry the honest top tile; New game after a run reports its end
+  ok(/trophy\("move", \{ top: state\.top, honest: honest\(state\),/.test(g) && /honest: honest\(state\), tier: N\.tierOf\(state\), run: run \}/.test(g), "honest top tile");
+  ok(/var quit = state\.moves > 0 && !state\.over \? endData\(\) : null;/.test(g) && /function finish\(quit\) \{ if \(quit\) trophy\("end", quit\); \}/.test(g), "New game finishes a run");
+  ok(/merges: r\.merges\.length, grid: state\.grid\.slice\(\),\s*moves: state\.moves, stuck: !N\.canMove\(state\), tier: N\.tierOf\(state\), run: run/.test(g), "move fields (O-13: with the tier)");
+  ok(/run: run \}\);\s*\/\/ the card summary/.test(g) || /store\.save\(\{ state: state, bestScore: best\.score, bestTop: best\.top, bestBefore: bestBefore, run: run \}\)/.test(g), "the run record is saved with the game");
+  ok(/NP\.put\("two", \{ best:/.test(g), "progress put on persist");
+  ok(/UI\.howto\("two", \{ title: "Two", steps: STEPS, saved: !!saved \|\| state\.moves > 0, onOpen: stepThree \}\)/.test(g) && !/seenHowto|markHowto/.test(g), "the shared how-to (D8): once, never for a saved player");
+  ok(/<details class="how"><summary>How to play<\/summary>/.test(h) && /<div id="over-pills" class="tro-pills" hidden><\/div>/.test(h), "how-to row and pill row");
+  ok(/TR\.pills\(\$\("over-pills"\), endIds\)/.test(g) && /NumbericsMusic\.duck\(on\)/.test(g) && !/music\.js/.test(h), "pills, duck; music.js is never loaded by the page");
+});
 t("history carries only the owner's authorship (no AI author, co-author or trailer)", () => {
   let log;
   try { log = require("child_process").execSync("git log --format=%an%n%ae%n%cn%n%ce%n%B", { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }); }
@@ -417,6 +477,14 @@ t("every live game in games.json has mobile + desktop screenshots", () => {
     const f = path.join(root, "screenshots", g.id + "-" + v + ".png");
     ok(fs.existsSync(f) && fs.statSync(f).size > 10000, "missing or empty " + path.relative(root, f) + " (run npm run shots)");
   }));
+});
+t("O-9: the games page has mobile + desktop screenshots, embedded in the README", () => {
+  const readme = fs.readFileSync(path.join(root, "README.md"), "utf8");
+  ["mobile", "desktop"].forEach(v => {
+    const f = path.join(root, "screenshots", "home-" + v + ".png");
+    ok(fs.existsSync(f) && fs.statSync(f).size > 10000, "missing or empty screenshots/home-" + v + ".png (run npm run shots)");
+    ok(readme.includes('src="screenshots/home-' + v + '.png"'), "README embeds home-" + v);
+  });
 });
 
 // ---- replay: the rule-set refactor must keep Endless byte-identical ----
