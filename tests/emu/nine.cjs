@@ -147,6 +147,16 @@ module.exports = async function ({ browser, url, ck, shot }) {
   await p.click("#board", { position: { x: 20, y: 20 } });
   ck("R13: a tap on the board brings the card back", await p.isVisible("#over"));
   ck("See the board shows New game again only while the card is away (card back: hidden)", await p.evaluate(() => getComputedStyle(document.getElementById("new")).visibility === "hidden"));
+  // TRIAGE6 S14 (cold #8): Learn under the round card closes the card, so its tip shows at once; Learn off keeps it shut
+  if (!(await p.evaluate(() => window.__nine.prefs.learn))) {
+    await p.click("#learn-btn");
+    ck("S14: Learn while the round card is up closes the card and shows the tip", !(await p.isVisible("#over")) && await p.isVisible("#learn") &&
+       /Tap the board for the summary\./.test(await p.textContent("#hint")), await p.textContent("#hint"));
+    await p.click("#learn-btn");
+    ck("S14: Learn off again leaves the board in view (a tap on the board brings the card back)", !(await p.isVisible("#over")) && !(await p.isVisible("#learn")));
+    await p.click("#board", { position: { x: 20, y: 20 } });
+    ck("S14: the card comes back with a tap on the board", await p.isVisible("#over"));
+  } else ck("S14: Learn starts off here", false);
   await p.click("#again");
 
   // R2: a round won after Add pays nothing, and the card says why
@@ -199,12 +209,15 @@ module.exports = async function ({ browser, url, ck, shot }) {
   for (const w of [375, 320]) {
     await p.setViewportSize({ width: w, height: 812 });
     const texts = ["", "Your turn: take from one tile.", "You took 7 from the 7, gone. Tap the board for the summary.",
-      "Computer used Add (4 to 5), then took 5 from the 5, gone. Your turn.", "Peek: no winning move here. Add or Pass can change that.",
+      "Computer used Add (4 to 5). Then it took 5 from the 5, gone. Your turn.", "Peek: no winning move here. Add or Pass can change that.",
       "Add: Add 1 to a tile (up to 9), then take. Win a round without Add, Pass or Peek to earn one.",
       "Undo: Take back your last turn. No rewards for the rest of this round. Nothing to take back yet.", "Switching now counts as a loss. Tap again to switch.",
       "Pass: Skip your turn (once per round). Win a round without Add, Pass or Peek to earn one.",
-      "Peek: Show one winning move, if there is one. Win a round without Add, Pass or Peek to earn one."];
-    const tops = await p.evaluate((texts) => texts.map((t) => { document.getElementById("hint").textContent = t; return document.getElementById("board").getBoundingClientRect().top; }), texts);
+      "Peek: Show a winning move, if any. Win a round without Add, Pass or Peek to earn one."];
+    // each line as the page shows it: the hint's fitter (shared/power.js, TRIAGE6 S1) runs before the next frame
+    const tops = await p.evaluate(async (texts) => { const out = [];
+      for (const t of texts) { document.getElementById("hint").textContent = t; await new Promise(r => requestAnimationFrame(r)); out.push(document.getElementById("board").getBoundingClientRect().top); }
+      return out; }, texts);
     ck("status text never moves the board at " + w + "px", tops.every((t) => t === tops[0]), JSON.stringify(tops));
   }
   await p.setViewportSize({ width: 375, height: 812 }); await p.evaluate(() => window.__nine.render());
@@ -251,7 +264,7 @@ module.exports = async function ({ browser, url, ck, shot }) {
   let ls = await learnSeen();
   ck("Learn opens with one plain sentence and no binary at all (cold #33)", await p.isVisible("#learn") && /^Leave two equal tiles/.test(ls.plain) && !/binary|nim-sum|[01]{4}/i.test(ls.plain) &&
      !/nim-sum|[01]{4}/i.test(ls.shown) && ls.bins === 0 && ls.btn === "Show the binary" && ls.exp === "false", JSON.stringify(ls));
-  await p.click("#over-view"); // the round card is up: look at the board, where Learn lives
+  ck("S14: Learn under the round card closed it (look at the board, where Learn lives)", !(await p.isVisible("#over")) && await p.evaluate(() => window.__nine.viewing));
   await p.click("#bin-btn");
   ck("the binary button works while looking at a finished board (it does not bring the card back)", await p.evaluate(() => window.__nine.viewing));
   ls = await learnSeen();
@@ -370,7 +383,11 @@ module.exports = async function ({ browser, url, ck, shot }) {
   await p.focus("#board"); await p.keyboard.press("ArrowRight"); await p.keyboard.press("Enter");
   s = await S(p);
   ck("two quick keys during the computer's animation give a move (5.11)", busy && s.ply === ply0 + 1 && s.turn !== "you", JSON.stringify({ busy, ply0, ply: s.ply }));
-  ck("finish() ended the computer's motion: no stray nodes", await p.locator(".heap .ring, .heap.fx").count() === 0);
+  // read the state and the nodes in one task: under load the computer's NEXT take can start before a second read,
+  // and its own (new) motion is not a stray from the take finish() ended
+  const after = await p.evaluate(() => ({ ply: window.__nine.state.ply, stray: [...document.querySelectorAll(".heap .ring, .heap.fx")].map(n => n.outerHTML.slice(0, 160)) }));
+  ck("finish() ended the computer's motion: no stray nodes", after.ply !== ply0 + 1 || after.stray.length === 0, JSON.stringify(after));
+  if (after.ply !== ply0 + 1) console.log("  note (nine): the computer moved again before the stray-node read; that read was skipped this run");
   // rapid input: a take every 45 ms; frames, and the node count returns to the board's
   await forge(p, { heaps: [9, 9, 9, 9, 9, 9, 9] });
   const base = await p.evaluate(() => document.getElementById("heaps").getElementsByTagName("*").length);

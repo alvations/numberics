@@ -14,7 +14,7 @@
     { id: "undo", label: "Undo", desc: "Take back your last turn. No rewards for the rest of this round." }, // S9: as Five
     { id: "add", label: "Add", desc: "Add 1 to a tile (up to 9), then take." },
     { id: "pass", label: "Pass", desc: "Skip your turn (once per round)." },
-    { id: "peek", label: "Peek", desc: "Show one winning move, if there is one." },
+    { id: "peek", label: "Peek", desc: "Show a winning move, if any." },
   ];
   var EARN = "Win a round without Add, Pass or Peek to earn one.";
   var NAME = { undo: "Undo", add: "Add", pass: "Pass", peek: "Peek" };
@@ -216,7 +216,8 @@
     var s = "took " + (last.from - last.to) + " from the " + last.from + (last.to ? "." : ", gone.");
     if (!last.added) return w + " " + s;
     var a = last.addAt ? " (" + last.addAt.from + " to " + (last.addAt.from + 1) + ")" : "";
-    return cpu ? "Computer used Add" + a + ", then " + s : "You added 1, then " + s;
+    // TRIAGE6 S1: two sentences, so a narrow phone shows the first on one line (the board's ghost shows the take)
+    return cpu ? "Computer used Add" + a + ". Then it " + s : "You added 1. Then you " + s;
   }
   function hintText() {
     if (info) return info;  // a tap on a tray button that cannot act explains it (R5)
@@ -289,7 +290,44 @@
     var mb = $("misere"); mb.hidden = !prefs.unlocked;
     mb.setAttribute("aria-pressed", String(state.misere));
     drawOver();
+    fitHeaps();
   }
+  // TRIAGE6 B1 (critic B1): on a short phone the tiles get shorter, never the page longer, so the board and its Take bar
+  // stay in the first screen at every level (seven to nine tiles take three rows). Only the tiles' height changes: the
+  // board's top, its width and everything above it stay put. --ucap caps the tile area (style.css .heap --u); the room
+  // is measured from what the cap does not change (the board's top and the parts of the board that are not tiles).
+  var capWas = "";
+  function fitHeaps() {
+    var rows = heapsEl.children.length; if (!rows || !boardEl.getClientRects().length) return;
+    var b = boardEl.getBoundingClientRect(), hp = heapsEl.getBoundingClientRect(), top = b.top + (window.scrollY || 0);
+    var gap = parseFloat(getComputedStyle(heapsEl).rowGap) || 0, h0 = heapsEl.firstChild.getBoundingClientRect().height;
+    var room = window.innerHeight - 4 - top - (b.height - hp.height);       // what the tiles may take below the board's top
+    var u = 3 * h0 + 2 * gap;                                               // the tile area the tiles have now (their --u)
+    var need = rows * h0 + (rows - 1) * gap, cap = "";
+    if (need > room + 0.5) {
+      var h = Math.max(52, (room - (rows - 1) * gap) / rows);               // never under a 44 px tap with room for pips
+      cap = Math.floor(3 * h + 2 * gap) + "px";
+    } else if (capWas) {
+      var free = (room - need) / rows;                                      // a cap in force: grow back to what fits
+      cap = Math.floor(u + 3 * free) + "px";
+    }
+    if (cap !== capWas) { capWas = cap; if (cap) boardEl.style.setProperty("--ucap", cap); else boardEl.style.removeProperty("--ucap"); }
+    fitCard(top);
+  }
+  // TRIAGE6 S14 (cold #7): the round card is as tall as what it says, up to the screen's bottom, so every trophy chip
+  // shows whole above its buttons (a short board, three tiles, held the card to the board's height and cut the chips)
+  function fitCard(top) {
+    var over = $("over"), want = "";
+    if (!over.hidden || boardEl.style.minHeight) boardEl.style.minHeight = "";
+    if (!over.hidden) {
+      over.style.bottom = "auto"; var need = over.offsetHeight; over.style.bottom = "";
+      var nat = boardEl.offsetHeight, room = window.innerHeight - 4 - top;
+      if (need > nat + 0.5) want = Math.ceil(Math.max(nat, Math.min(need, room))) + "px";
+    }
+    if (want) boardEl.style.minHeight = want;
+  }
+  window.addEventListener("resize", function () { fitHeaps(); });
+  window.addEventListener("numberics:sheet", function () { fitHeaps(); }); // Larger text set in Settings
   // End screens (R8, round 3 one end-card pattern): headline "You win" / "The computer wins" (+ " round N"), one
   // subline "<detail> · <tally>", a note, See the board and a gold primary. While the card shows, the page's New game
   // is hidden with its space kept, and focus moves to the card's primary button.
@@ -559,7 +597,13 @@
     var want = !state.misere;
     confirmNew($("misere"), function () { prefs.misere = want; restart(); });
   });
-  function toggleLearn() { fxFinish(); sfx("tick"); prefs.learn = !prefs.learn; persist(); render(); }
+  // TRIAGE6 S14 (cold #8): Learn's tip sits on the board, under the round card, so turning Learn on while the card is up
+  // closes the card (as See the board does: a tap on the board brings it back) and the tip shows at once
+  function toggleLearn() {
+    fxFinish(); sfx("tick"); prefs.learn = !prefs.learn;
+    if (prefs.learn && !live() && !hold && !viewing) { viewing = true; info = ""; }
+    persist(); render();
+  }
   $("learn-btn").addEventListener("click", toggleLearn);
   $("bin-btn").addEventListener("click", function () { fxFinish(); sfx("tick"); prefs.bin = !prefs.bin; persist(); render(); });
   $("new").addEventListener("click", function () { confirmNew($("new"), restart); });

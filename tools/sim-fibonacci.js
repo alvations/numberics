@@ -1,7 +1,9 @@
 /* SPDX-License-Identifier: Apache-2.0 | Copyright 2026 alvations (Melon Lab)
  * Fibonacci tier measurement (O-13): node tools/sim-fibonacci.js [games=400] [cap=5000] [easyReach] [mediumReach]
+ *   [easyFloor] [mediumFloor]
  * tools/sim-two.js with the Fibonacci engine (fibonacci/engine.js on the Two core). easyReach and mediumReach (optional)
- * play Easy and Medium with that reach instead of the shipped one, to compare (docs/DESIGN.md, Fibonacci tiers).
+ * play Easy and Medium with that reach instead of the shipped one, and easyFloor / mediumFloor with that floor (a stored
+ * index: 8 shows 34, 9 shows 55), to compare (docs/DESIGN.md, Fibonacci tiers). "-" keeps the shipped value.
  * Plays the same seeds on Easy, Medium and Hard and prints, per bot and per tier:
  * moves per reward, rewards per 100 moves, rewards per game, mean moves, median top tile, and the rate in the first
  * 150 moves against the rate after it (the ladder should hold through a run, not only at the start).
@@ -16,10 +18,15 @@
  * Rewards are counted from move results (r.awarded), so the cap of 9 and every R2 rule apply as in the game. */
 "use strict";
 const F = require("../fibonacci/engine.js"), Core = require("../two/engine.js");
-const GAMES = +process.argv[2] || 400, CAP = +process.argv[3] || 5000, EARLY = 150, ER = process.argv[4], MR = process.argv[5];
-const reach = Object.assign({}, F.REACH, ER ? { easy: +ER } : {}, MR ? { medium: +MR } : {});
-const N = ER || MR ? Object.assign(Core.make(Object.assign({}, F.RULES, { reach })), { label: F.label }) : F;
-console.log("Fibonacci, Easy reach " + N.REACH.easy + ", Medium " + N.REACH.medium + ", Hard " + N.REACH.hard);
+const arg = (i) => process.argv[i] && process.argv[i] !== "-" ? +process.argv[i] : null;
+const GAMES = +process.argv[2] || 400, CAP = +process.argv[3] || 5000, EARLY = 150;
+const ER = arg(4), MR = arg(5), EF = arg(6), MF = arg(7);
+const reach = Object.assign({}, F.REACH, ER !== null ? { easy: ER } : {}, MR !== null ? { medium: MR } : {});
+const floor = Object.assign({}, F.RULES.floor, EF !== null ? { easy: EF } : {}, MF !== null ? { medium: MF } : {});
+const N = ER !== null || MR !== null || EF !== null || MF !== null
+  ? Object.assign(Core.make(Object.assign({}, F.RULES, { reach, floor })), { label: F.label }) : F;
+console.log("Fibonacci, Easy reach " + N.REACH.easy + " floor " + F.label(N.floorOf("easy")) + ", Medium " + N.REACH.medium +
+  " floor " + F.label(N.floorOf("medium")) + ", Hard " + N.REACH.hard + " (a new top tile from " + F.label(N.AWARD_FROM_LEVEL) + ")");
 
 function noise(seed) { let x = seed >>> 0; return () => { const r = N.rand(x); x = r[1]; return r[0]; }; }
 function empties(g) { let e = 0; for (const v of g) if (!v) e++; return e; }

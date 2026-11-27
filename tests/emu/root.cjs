@@ -77,17 +77,17 @@ module.exports = async function ({ browser, url, ck, shot }) {
   ck("root: card links reach each game, Two at two/", cards.every(c => c.href === games.find(g => g.id === c.id).path) && cards.find(c => c.id === "two").href === "two/", JSON.stringify(cards.map(c => c.href)));
   const lay = await p.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect();
     return { top: r("#topbar").bottom, today: r("#today").top, ord: r("#today").bottom <= r("#more").top && r("#more").top < r("#games").top && r("#games").bottom <= r(".foot-note").top,
-      h: document.getElementById("more").textContent, lede: document.querySelector(".lede").textContent,
+      h: document.getElementById("more").textContent, lede: document.querySelector(".lede"),
       foot: document.querySelector(".foot-note").textContent, w: r("#games").width, tw: r("#today").width }; });
   ck("phone: Today, the heading, the cards, then the foot line, in one column under the top bar", lay.today >= lay.top && lay.ord && Math.abs(lay.w - lay.tw) < 1, JSON.stringify(lay));
-  ck("root: heading and lede", lay.h === "Ten number games" && lay.lede === "From the smallest number to the biggest. Free, no ads, saved on this device.", JSON.stringify(lay));
+  ck("root: the heading, and no line under it (O-19)", lay.h === "Ten number games" && lay.lede === null, JSON.stringify(lay));
   ck("footer line", lay.foot === "Your scores and trophies stay on this device. Nothing is sent anywhere.");
   ck("phone 390: two card columns", await p.evaluate(() => getComputedStyle(document.getElementById("games")).gridTemplateColumns.split(" ").length === 2));
   const td = await p.evaluate(() => { const t = document.getElementById("today");
-    return { when: t.querySelector(".when").textContent, h: t.querySelector("h3").textContent, chips: [...t.querySelectorAll(".chip")].map(c => [c.getAttribute("href"), c.textContent]) }; });
+    return { when: t.querySelector(".when").textContent, h: t.querySelector("h3") ? t.querySelector("h3").textContent : null, chips: [...t.querySelectorAll(".chip")].map(c => [c.getAttribute("href"), c.textContent]) }; });
   // TRIAGE4 D4/D9: the streak line always shows, chips say "Daily", the Sudoku chip carries its level
   const lvl = await p.evaluate(() => { const l = NumbericsProgress.dailyLevel(); return l.charAt(0).toUpperCase() + l.slice(1); });
-  ck("Today card: date line with 'Start a streak today', title and three Daily chips (Not yet; Sudoku's level)", /^Today · \S.*Start a streak today$/.test(td.when) && td.h === "Three dailies, the same for everyone" &&
+  ck("Today card: date line with 'Start a streak today', no title line (owner, 27 Nov) and three Daily chips (Not yet; Sudoku's level)", /^Today · \S.*Start a streak today$/.test(td.when) && td.h === null &&
     JSON.stringify(td.chips) === JSON.stringify([["seven/?mode=daily", "Daily SevenNot yet"], ["six/?mode=daily", "Daily SixNot yet"], ["sudoku/?mode=daily", "Daily Sudoku" + lvl + "Not yet"]]), JSON.stringify(td));
   ck("phone 390: no horizontal scroll", await noHScroll(p));
   await shot(p, "phone");
@@ -194,7 +194,7 @@ module.exports = async function ({ browser, url, ck, shot }) {
   await ctx.addInitScript(() => { window.__ls = 0; new PerformanceObserver(l => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__ls += e.value; }).observe({ type: "layout-shift", buffered: true }); });
   p = await ctx.newPage(); await p.goto(url); await p.waitForTimeout(800);
   const ls = await p.evaluate(() => ({ cls: window.__ls, today: document.getElementById("today").getBoundingClientRect().height }));
-  ck("desktop root: load layout shift under 0.05 (Today keeps its height)", ls.cls < 0.05 && ls.today >= 146, JSON.stringify(ls));
+  ck("desktop root: load layout shift under 0.05 (Today keeps its height)", ls.cls < 0.05 && ls.today >= 123.5, JSON.stringify(ls));
   await ctx.close();
   // integration: a game page's own CSS never changes the shared card previews (Five, Six and Seven's .pips rules once
   // ringed and squeezed the Nine card's dots). Two and Sudoku keep their own CSS copies (Sudoku's body line-height

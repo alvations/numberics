@@ -91,10 +91,10 @@ t("contrast: --ink, --mute and --accent-text on --bg, --panel and --panel-2 reac
       const r = ratio(v[fg], v[bg]); if (r < 4.5) bad.push(th + "/" + hc + " " + fg + " on " + bg + " " + r.toFixed(2)); })); });
   ok(!bad.length, bad.join("; "));
 });
-t("contrast: high contrast raises --ink and --mute to 7:1 on every surface", () => {
+t("contrast: high contrast raises --ink, --mute and --accent-text (titles, the hint) to 7:1 on every surface (TRIAGE6 S5)", () => {
   const bad = [];
   [["dark", "high"], ["light", "high"]].forEach(([th, hc]) => { const v = mode(th, hc);
-    ["--ink", "--mute"].forEach(fg => ["--bg", "--panel", "--panel-2"].forEach(bg => {
+    ["--ink", "--mute", "--accent-text"].forEach(fg => ["--bg", "--panel", "--panel-2"].forEach(bg => {
       const r = ratio(v[fg], v[bg]); if (r < 7) bad.push(th + " " + fg + " on " + bg + " " + r.toFixed(2)); })); });
   ok(!bad.length, bad.join("; "));
 });

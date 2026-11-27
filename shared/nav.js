@@ -100,7 +100,7 @@
     el.innerHTML = '<div class="when"><span>Today · ' + esc(t.label) + "</span>" +
       (n >= 1 ? '<span class="streak">' + FLAME + n + (n === 1 ? " day" : " days") + "</span>"
         : '<span class="streak zero">' + FLAME + "Start a streak today</span>") + "</div>" +
-      "<h3>Three dailies, the same for everyone</h3><div class=\"chips\">" + DAILIES.map(function (g) {
+      "<div class=\"chips\">" + DAILIES.map(function (g) {
         var r = t.done && t.done[g[0]], l = lv[g[0]] ? '<small class="lv">' + esc(cap(lv[g[0]])) + "</small>" : "";
         var part = !r && t.part && t.part[g[0]]; // a Daily under way shows how far it got ("2 of 6", TRIAGE5 S5)
         return '<a class="chip' + (r ? " done" : "") + '" href="' + root + g[0] + '/?mode=daily" data-daily="' + g[0] + '"' +

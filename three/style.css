@@ -86,4 +86,8 @@ details.how .btn{ min-height:var(--tap); }
    the rows above it and the controls under it), measured on the device matrix (tests/emu/devices.cjs); the board
    shrinks only when the screen is shorter than it plus this (shared/theme.css "R6 fit") */
 :root{ --fit-chrome:274px; } :root[data-text="large"]{ --fit-chrome:320px; }
-@media (max-width:520px){ :root{ --fit-chrome:259px; } :root[data-text="large"]{ --fit-chrome:271px; } }
+@media (max-width:520px){ :root{ --fit-chrome:259px; } :root[data-text="large"]{ --fit-chrome:302px; } } /* 302: the stacked header (S1) */
+/* TRIAGE6 S1 (Three): with Larger text on a phone the stat row always sits under the title, as it did while a value read
+   "none", so the first move (a "none" turning into a number) never moves the header from two rows to one, and the board
+   with it */
+@media (max-width:420px){ :root[data-text="large"] header > .stats{ flex-basis:100%; } }

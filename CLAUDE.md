@@ -45,7 +45,9 @@ same commit as any visible change. `npm test` fails if a live game has no screen
   LEVELS (n means 2^n), so there is no overflow. The only end state is a locked board with no usable power-up.
 - **Engine is pure and deterministic.** All randomness is `state.seed` (mulberry32). Same seed + same
   inputs = same game. Any new rule goes in `engine.js` with a test; the client only renders.
-- **Power-ups come from play, never farmed.** A NEW highest tile of 32 or more (Fibonacci: 55) awards one random power-up;
+- **Power-ups come from play, never farmed.** Two, Three and Fibonacci have Easy, Medium, Hard tiers (O-12, O-13): on Hard
+  a NEW highest tile of 32 or more (Fibonacci: 55; Three: every Flush) awards one random power-up; Medium and Easy also
+  pay a join close to the top tile (a `reach` per tier, docs/DESIGN.md "Two tiers"). On every tier
   a move right after a board-changing power-up never pays (R2, `state.free`), and tiles touched by Swap or Boost carry a
   mark (`state.marks`) through merges so a marked new top tile never pays, however many moves later.
   Undo snapshots the full pre-move state (power-ups and top tile included) so rewinding cannot farm rewards;

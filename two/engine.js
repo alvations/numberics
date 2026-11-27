@@ -19,7 +19,8 @@
  *   space, not a tile, so it keeps the one-move rule (state.free: the next move pays nothing); Swap and
  *   Boost set it too, since a swap into an empty cell, or a boosted tile that merges away, also opens space.
  * A rule set is { canMerge(a, b), mergeResult(a, b), spawn(r), value(level),
- *   label(level), awardFrom, reach (optional: its own REACH per tier) }, all on stored levels; r is a float in [0,1).
+ *   label(level), awardFrom, reach (optional: its own REACH per tier), floor (optional: an Easy or Medium floor below
+ *   awardFrom, per tier) }, all on stored levels; r is a float in [0,1).
  *
  * TIERS (O-12): Easy, Medium and Hard differ in ONE number, the reach (REACH below). An honest join pays when
  * the tile it makes is at least (top tile - reach) rungs high, and at least the game's own floor (awardFrom):
@@ -106,8 +107,11 @@
       return cell;
     }
 
-    // the lowest level a join must make to pay on this state's tier (Hard: a new highest tile)
-    function payFrom(s) { return Math.max(rules.awardFrom, s.top - reach[tierOf(s)]); }
+    // the lowest level a join must make to pay on this state's tier (Hard: a new highest tile). A rule set may give a
+    // tier its own floor (rules.floor; Fibonacci's Easy, TRIAGE6 S10); Hard always keeps awardFrom, the old rule.
+    var floor = rules.floor || {};
+    function floorOf(t) { return t !== "hard" && typeof floor[t] === "number" ? floor[t] : rules.awardFrom; }
+    function payFrom(s) { var t = tierOf(s); return Math.max(floorOf(t), s.top - reach[t]); }
 
     function newGame(seed, size, tier) {
       size = size || 4;
@@ -265,7 +269,7 @@
       return { state: s, ok: true };
     }
 
-    return { DIRS: DIRS, POWERS: POWERS, TIERS: TIERS, REACH: reach, tierOf: tierOf, payFrom: payFrom,
+    return { DIRS: DIRS, POWERS: POWERS, TIERS: TIERS, REACH: reach, tierOf: tierOf, payFrom: payFrom, floorOf: floorOf,
              newGame: newGame, move: move, use: use,
              canMove: canMove, label: rules.label, value: rules.value, slideLine: slideLine, rand: rand,
              AWARD_FROM_LEVEL: rules.awardFrom, POWER_CAP: POWER_CAP, rules: rules };

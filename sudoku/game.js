@@ -395,24 +395,8 @@
       if (r.bottom > b.top && r.top < b.bottom) t.style.top = Math.max(12, Math.min(window.innerHeight - r.height - 12, b.bottom + 6)) + "px";
     } catch (e) { /* keep the kit position */ }
   }
-  // Every other toast (an earned power-up, a trophy, a note) never covers the difficulty row (TRIAGE4, craft #16, cold
-  // #40): the kit puts a toast just above the board, which is where that row sits here, so this page moves it into the
-  // band under the title (over the tagline and the stats, which are never tapped). A toast too tall for the band grows
-  // upward over the title, never down over a control. The trophies module raises its toasts through the kit, so one
-  // observer on the toast covers them all; the aiming toast keeps its own place.
+  // every other toast keeps the family's one place (shared/kit.js, TRIAGE6 S6)
   var aimMsg = null;
-  function placeToast() {
-    try {
-      var t = $("toast"); if (!t.classList.contains("on") || (armed && t.textContent === aimMsg)) return;
-      var lv = $("levels").getBoundingClientRect(), h1 = document.querySelector("h1").getBoundingClientRect(), h = t.offsetHeight;
-      if (lv.bottom <= 0 || lv.top >= window.innerHeight) return;       // the row is off screen: nothing to cover
-      var top = h1.bottom + Math.max(0, (lv.top - h1.bottom - h) / 2);  // centred in the band when it fits
-      if (top + h > lv.top - 2) top = lv.top - 2 - h;                    // else up over the title, clear of the row
-      if (top < 8) top = Math.max(8, lv.bottom + 4); else top = Math.max(8, top); // scrolled away: just under the row
-      t.style.top = top + "px";
-    } catch (e) { /* keep the kit position */ }
-  }
-  try { new MutationObserver(placeToast).observe($("toast"), { attributes: true, attributeFilter: ["class"], childList: true }); } catch (e) { /* no observer */ }
   function finePointer() { try { return window.matchMedia("(pointer: fine)").matches; } catch (e) { return true; } }
   function target(id, c) {
     var n = id === "reveal" ? S.reveal(state, c) : S.fillBox(state, c);

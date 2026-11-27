@@ -53,6 +53,12 @@ module.exports = async function ({ browser, url, ck, shot }, cfg) {
   // 2. no run yet: Easy starts a new Easy game at once; the choice survives a reload
   await p.click('#diff button[data-diff="easy"]');
   ck("tiers: Easy at once with no run", await tierOf(p) === "easy" && await pressed(p) === "easy");
+  ck("S12: picking a level says what it does, in the hint", (await p.textContent("#hint")) === cfg.level.easy, await p.textContent("#hint"));
+  // S12: How to play follows the level in play, says what the levels do, and (Fibonacci, cold #2) how power-ups are earned
+  await p.evaluate(new Function("window." + api + "." + (cfg.howto || "howto") + "()")); await p.waitForSelector("#sh-howto:not([hidden])");
+  const step3 = await p.evaluate(() => document.querySelectorAll("#sh-howto .howto .step p")[2].textContent);
+  ck("S12: How to play follows Easy and names the levels", cfg.step3.test(step3) && /Easy, Medium and Hard change only how often/.test(step3), step3);
+  await p.keyboard.press("Escape");
   await p.click("#tray .pw:nth-child(2)", { force: true });
   ck("tiers: the tray says Easy's rule", cfg.rules.easy.test(await p.textContent("#hint")), await p.textContent("#hint"));
   for (let i = 0; i < 6; i++) await p.keyboard.press(["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"][i % 4]);
@@ -62,13 +68,24 @@ module.exports = async function ({ browser, url, ck, shot }, cfg) {
   ck("tiers: Easy and the run survive a reload", mv > 0 && await tierOf(p) === "easy" && await st(p, "s => s.moves") === mv && await pressed(p) === "easy");
 
   // 3. mid-run: Hard asks Sure? first, the hint says why (one line); the second tap starts a Hard game
+  // S9: the hint names the button as it now reads, and when the Sure? lapses the hint says what it said before (here a
+  // tray line); S8: Enter on the focused button says Press, never Tap
+  await p.click("#tray .pw:nth-child(3)", { force: true });
+  const hintBefore = await p.textContent("#hint");
   await p.click('#diff button[data-diff="hard"]');
   ck("tiers: mid-run Sure? on the button", (await p.textContent('#diff button[data-diff="hard"]')) === "Sure?");
-  ck("tiers: mid-run the hint says it ends the run", /Tap Hard again: this ends the run\./.test(await p.textContent("#hint")));
+  ck("tiers: mid-run the hint names Sure? and the level (S9)", (await p.textContent("#hint")) === "Tap Sure? to play Hard. This ends the run.", await p.textContent("#hint"));
   ck("O-14: the Sure? hint is one line", await hintLines(p) === 1);
   ck("tiers: still Easy after one tap", await tierOf(p) === "easy" && await st(p, "s => s.moves") > 0);
-  await p.click('#diff button[data-diff="hard"]');
+  await p.waitForTimeout(3200);
+  ck("S9: the lapsed Sure? gives the hint back as it was", hintBefore.length > 0 && (await p.textContent("#hint")) === hintBefore && (await p.textContent('#diff button[data-diff="hard"]')) === "Hard", hintBefore + " / " + await p.textContent("#hint"));
+  await p.focus('#diff button[data-diff="hard"]'); await p.keyboard.press("Enter");
+  ck("S8: with Enter the hint says Press, never Tap", (await p.textContent("#hint")) === "Press again to play Hard. This ends the run." && (await p.textContent('#diff button[data-diff="hard"]')) === "Sure?", await p.textContent("#hint"));
+  ck("S13: no trophy for a run still going", !(await p.evaluate(() => NumbericsTrophies.has("fam_first"))));
+  await p.keyboard.press("Enter");
   ck("tiers: second tap, a new Hard game", await st(p, "s => !('tier' in s) && s.moves === 0") && await pressed(p) === "hard");
+  ck("S12: the confirmed level says what it does", (await p.textContent("#hint")) === cfg.level.hard, await p.textContent("#hint"));
+  ck("S13: the run the level replaced is finished (Hello, numbers)", await p.evaluate(() => NumbericsTrophies.has("fam_first")));
   ck("tiers: the label is back", (await p.textContent('#diff button[data-diff="hard"]')) === "Hard");
   for (let i = 0; i < 4; i++) await p.keyboard.press(["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"][i % 4]);
   await p.waitForTimeout(450);
@@ -132,4 +149,58 @@ module.exports = async function ({ browser, url, ck, shot }, cfg) {
   ck("old save: back on Hard the old best shows again", (await p.textContent("#best")) === cfg.oldBest);
   ck("tiers: no page errors (old save)", errs2.length === 0, errs2.join(" | "));
   await ctx.close();
+  // S13: New game after a run with moves finishes it (Hello, numbers), on a fresh device
+  ctx = await browser.newContext({ viewport: { width: 375, height: 812 } }); await seen(ctx);
+  p = await ctx.newPage(); await p.goto(page);
+  for (const k of ["ArrowLeft", "ArrowDown", "ArrowRight", "ArrowUp"]) await p.keyboard.press(k);
+  await p.waitForTimeout(500);
+  ck("S13: no trophy mid-run", await st(p, "s => s.moves") > 0 && !(await p.evaluate(() => NumbericsTrophies.has("fam_first"))));
+  await p.click("#new"); await p.click("#new");
+  ck("S13: New game after a run earns Hello, numbers", await st(p, "s => s.moves === 0") && await p.evaluate(() => NumbericsTrophies.has("fam_first")));
+  await ctx.close();
+  await module.exports.hints({ browser, url, ck }, id, api);
+};
+// 7. TRIAGE6 S1: no hint line wraps, so the hint never moves the board. Every line the page can show (the page's own
+// list, window.<api>.hints()) is laid out in #hint on the narrowest phones of the matrix (Pixel 4, and the iPhone 13
+// Mini with Larger text and without); the mouse-and-keyboard lines on the desktop and the iPad Mini. Two calls it too.
+module.exports.hints = async function ({ browser, url, ck }, id, api) {
+  const page = url + id + "/";
+  const seen = (c) => c.addInitScript((g) => { try { const k = "numberics_progress_v1";
+    const o = JSON.parse(localStorage.getItem(k) || "null") || { v: 1, games: {}, howto: {}, daily: {} };
+    o.howto = o.howto || {}; o.howto[g] = true; localStorage.setItem(k, JSON.stringify(o)); } catch (e) { /* storage blocked */ } }, id);
+  let PW, ctx, p; try { PW = require("playwright").devices; } catch (e) { PW = null; }
+  const ON = [["iPhone 13 Mini", "large", "phone"], ["iPhone 13 Mini", "", "phone"], ["Pixel 4", "", "phone"], ["Pixel 4", "large", "phone"],
+    ["iPad Mini", "", "desk"], [null, "", "desk"]];
+  for (const [dev, text, kind] of ON) {
+    if (dev && !(PW && PW[dev])) continue;
+    const d = dev ? PW[dev] : null;
+    // Pixel 4 with Larger text is the deeper sweep (DEVICES_LARGE), not the matrix: measured, reported only
+    const gate = !(dev === "Pixel 4" && text);
+    ctx = await browser.newContext(d ? { viewport: d.viewport, deviceScaleFactor: 2, isMobile: d.isMobile, hasTouch: d.hasTouch, userAgent: d.userAgent }
+      : { viewport: { width: 1280, height: 800 } });
+    await seen(ctx);
+    if (text) await ctx.addInitScript(() => { try { localStorage.setItem("numberics_settings_v1", JSON.stringify({ text: "large" })); } catch (e) { /* blocked */ } });
+    p = await ctx.newPage();
+    await p.goto(page);
+    const wraps = await p.evaluate(([api, kind]) => {
+      const h = document.getElementById("hint"), lines = window[api].hints()[kind], out = [], keep = h.textContent;
+      lines.forEach(t => {
+        // as a player sees it: the family fitter (shared/power.js) keeps a phone hint to its first sentence (TRIAGE6 S1)
+        h.textContent = t; try { window.NumbericsPower.fit(h); } catch (e) { /* no fitter: measure the raw line */ }
+        // the visible text only: the screen-reader rest (.nm-sr) is clipped out of view
+        const tops = new Set();
+        for (const n of (h.querySelector(".nm-fit") || h).childNodes) {
+          if (n.nodeType === 1 && n.classList.contains("nm-sr")) continue;
+          const q = document.createRange(); q.selectNodeContents(n);
+          for (const x of q.getClientRects()) if (x.width > 1) tops.add(Math.round(x.top));
+        }
+        if (tops.size > 1) out.push(t);
+      });
+      h.textContent = keep; return { n: lines.length, out };
+    }, [api, kind]);
+    const name = "S1: every " + kind + " hint line (" + wraps.n + ") is one line on " + (dev || "desktop 1280x800") + (text ? " with Larger text" : "");
+    if (gate) ck(name, wraps.n > (kind === "phone" ? 5 : 0) && !wraps.out.length, wraps.out.join(" | "));
+    else if (wraps.out.length) console.log("note (" + id + ", not gated): " + name + ": wraps " + wraps.out.join(" | "));
+    await ctx.close();
+  }
 };

@@ -14,8 +14,8 @@
   var EARN = "Win a round without Erase, Double or Peek to earn one.";
   var DEFS = F.POWERS.map(function (p) {
     return { id: p, label: PW[p], earn: EARN, desc: {
-      undo: "Take back your last turn. No rewards for the rest of this round.", erase: "Remove one of the computer's numbers, then claim a different one.",
-      peek: "Show the number to block, or the one that wins.", double: "Claim two numbers this turn." }[p] };
+      undo: "Take back your last turn. No rewards for the rest of this round.", erase: "Remove a computer number. Then claim a different one.", // TRIAGE6 S1: one line
+      peek: "Show the number to block or win.", double: "Claim two numbers this turn." }[p] };
   });
   var DIFF = { easy: "Easy", medium: "Medium", hard: "Hard" };
   var HOLD = 1500;                       // R13: the finished board stays in view this long before the card
@@ -216,8 +216,8 @@
     if (cpuPending()) return "The computer is thinking.";
     var mine = state.owner.some(function (o) { return o === 1; });
     var lead = mine ? "" : "Round " + state.round + " of " + F.ROUNDS + ". ";
-    if (armed === "erase") return "Tap a computer number to erase it (Esc cancels).";
-    if (armed === "double") return "Double: pick your first number (Esc cancels).";
+    if (armed === "erase") return "Tap a computer number to erase it. Esc cancels."; // TRIAGE6 S1: a phone shows the first sentence
+    if (armed === "double") return "Double: pick your first number. Esc cancels.";
     if (state.acted && state.last.some(function (a) { return a.type === "double"; })) return "Double: pick your second number.";
     if (peek) return peek.text;
     if (state.blocked) return "Now claim a number (not the one you erased).";
@@ -328,7 +328,7 @@
     if (id === "peek") {
       var r = F.use(state, "peek"), i = r.info; state = r.state; run.used++;
       peek = i.win.length ? { mark: i.win, text: "Peek: " + i.win.join(" or ") + " wins it for you." }
-        : i.block.length > 1 ? { mark: i.block, text: "Peek: the computer has two ways in (" + i.block.join(" and ") + "). Block one." }
+        : i.block.length > 1 ? { mark: i.block, text: "Peek: the computer wins with " + i.block.join(" or ") + ". Block one." }
         : i.block.length ? { mark: i.block, text: "Peek: block " + i.block[0] + "." }
         : { mark: i.best, text: "Peek: nothing to block. Strongest: " + i.best.join(", ") + "." };
       persist(); return render();

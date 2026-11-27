@@ -19,7 +19,9 @@ module.exports = async function ({ browser, url, ck, shot }) {
   await p.waitForSelector("#sh-howto:not([hidden])", { timeout: 3000 }).catch(() => {});
   ck("first visit opens the How to play sheet", await p.isVisible("#sh-howto") && await p.evaluate(() => NumbericsUI.current() === "howto"));
   ck("the sheet has three steps with the spec's words", await p.evaluate(() => [...document.querySelectorAll("#sh-howto .step p")].map(e => e.textContent).join("|")) ===
-    "Each swipe moves tiles one step.|1 and 2 make 3. From 3 up, equal tiles join.|Line up 3, 6, 9 in a row or column, either way round, for a rainbow flush and a power-up.");
+    "Each swipe moves tiles one step.|1 and 2 make 3. From 3 up, equal tiles join.|Line up 3, 6, 9 in a row or column, either way round, " +
+    "for a rainbow flush. On Medium, a flush or a join as big as your biggest tile this game, 18 or more, earns a power-up. Easy, Medium and Hard " +
+    "change only how often."); // TRIAGE6 S12: the step follows the level and names the levels
   ck("each step has a drawn picture (3, 6, 9 wear the board's colours)", await p.locator("#sh-howto .step .pv").count() === 3 &&
     await p.locator("#sh-howto .pv .mt.three[data-band='2']").count() === 1);
   await p.waitForTimeout(300);
@@ -35,7 +37,7 @@ module.exports = async function ({ browser, url, ck, shot }) {
     const a = document.activeElement; return !(a && a.closest && a.closest("#sh-howto")); }));
   ck("Play closes the sheet", !(await p.isVisible("#sh-howto")) && await p.evaluate(() => !NumbericsUI.open()));
   ck("the how-to is remembered in progress", await p.evaluate(() => NumbericsProgress.seenHowto("three")));
-  ck("fresh board hint fills the empty band", /Swipe to start/.test(await p.textContent("#hint")));
+  ck("fresh board hint fills the empty band", /^Swipe: every tile moves one step/.test(await p.textContent("#hint")));
   ck("subtitle: a plain tagline with a full stop, no Numberics link (the top bar mark links home)", (await p.textContent(".sub")).trim() === "Count in threes." && await p.locator(".sub a").count() === 0);
   ck("the games list heading is the family's one label", (await p.textContent("#more")) === "More number games");
   ck("BEST is a dimmed none before any play (R11)", (await p.textContent("#best")) === "none" && await p.locator("#best.none").count() === 1);
@@ -97,7 +99,7 @@ module.exports = async function ({ browser, url, ck, shot }) {
   ck("flush scored sum x length = 54", s.score === 54);
   ck("flush earned one power-up", s.power.undo + s.power.smash + s.power.swap + s.power.third === 2);
   ck("toast announces the rainbow flush", /^Rainbow flush 3-6-9, \+54 \+1 (Undo|Smash|Swap|Third)$/.test(flushToast), flushToast);
-  ck("cold #14: the hint band says what the earned power-up does", /^Earned an? (Undo: take back the last move|Smash: remove one tile|Swap: trade two neighbouring tiles|Third: turn a 1 or a 2 into a 3)\.$/.test(await p.textContent("#hint")), await p.textContent("#hint"));
+  ck("cold #14: the hint band says what the earned power-up does", /^Earned an? (Undo: take back a move|Smash: remove a tile|Swap: trade two neighbours|Third: turn a 1 or 2 into 3)\.$/.test(await p.textContent("#hint")), await p.textContent("#hint"));
   ck("then the trophy it earned toasts, once the flush has played", /^Trophy: First flush$/.test(await p.textContent("#toast")), await p.textContent("#toast"));
   ck("a flush toast is a reward (gold)", !(await p.evaluate(() => document.getElementById("toast").classList.contains("bad"))));
   ck("the run marks are gone after the collapse", await p.locator("#tiles .tile.run").count() === 0);
@@ -107,15 +109,15 @@ module.exports = async function ({ browser, url, ck, shot }) {
   await set(p, [1, 3, 0, 0, 6, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12], { moves: 3, power: { undo: 0, smash: 0, swap: 0, third: 0 } });
   ck("empty tray buttons are aria-disabled, never disabled", await p.evaluate(() => [...document.querySelectorAll("#tray .pw")].every(b => !b.disabled && b.getAttribute("aria-disabled") === "true")));
   await p.locator("#tray .pw").nth(1).click({ force: true });
-  ck("tapping an empty Smash explains it and how to earn it (Medium, a first visit)", (await p.textContent("#hint")) === "Smash: Remove one tile. Earn one with every Flush, or a join as big as your top tile (18 up).", await p.textContent("#hint"));
+  ck("tapping an empty Smash explains it and how to earn it (Medium, a first visit)", (await p.textContent("#hint")) === "Smash: earned by a flush or a big join.", await p.textContent("#hint")); // TRIAGE6 S1: one line
   ck("an empty power-up does not arm", await p.locator("#board.targeting").count() === 0);
   await p.keyboard.press("1");
-  ck("key 1 on an empty Undo explains it too", /^Undo: Take back the last move\. You start with one/.test(await p.textContent("#hint")), await p.textContent("#hint"));
+  ck("key 1 on an empty Undo explains it too", (await p.textContent("#hint")) === "Undo: earned by a flush or a big join.", await p.textContent("#hint"));
   ck("tooltip voice: '2: Swap. Trade two neighbouring tiles.'", (await p.locator("#tray .pw").nth(2).getAttribute("title")) === "3: Swap. Trade two neighbouring tiles.");
   await set(p, [1, 3, 0, 0, 6, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12], { moves: 3, power: { undo: 0, smash: 0, swap: 0, third: 1 } });
   await set(p, [3, 6, 0, 0, 9, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12], { moves: 3, power: { undo: 0, smash: 0, swap: 0, third: 1 } });
   await p.locator("#tray .pw").nth(3).click({ force: true });
-  ck("a charged power-up that cannot act says why", /There is no 1 or 2/.test(await p.textContent("#hint")), await p.textContent("#hint"));
+  ck("a charged power-up that cannot act says why", (await p.textContent("#hint")) === "Third: no 1 or 2 on the board.", await p.textContent("#hint"));
 
   // 3c. R2 blocker: Swap lines up 3-6-9; it flushes at once, scores, and pays no power-up, announced
   await set(p, [3, 9, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1], { moves: 3, score: 0, power: { undo: 0, smash: 0, swap: 1, third: 0 } });
@@ -185,7 +187,10 @@ module.exports = async function ({ browser, url, ck, shot }) {
   await p.waitForTimeout(700);
   // craft #1: arming a power-up clears a toast that sat over the hint line
   await p.keyboard.press("2"); await p.waitForTimeout(80);
-  ck("craft #1: arming a power-up clears the toast so the instruction reads in full", !(await p.evaluate(() => document.getElementById("toast").classList.contains("on"))));
+  // TRIAGE6 S6: the family toast never sits on the hint, so arming no longer has to clear it: the instruction reads in full
+  ck("craft #1: arming a power-up leaves the instruction readable (no toast over the hint)", await p.evaluate(() => {
+    const t = document.getElementById("toast"), h = document.getElementById("hint").getBoundingClientRect(), r = t.getBoundingClientRect();
+    return !t.classList.contains("on") || r.bottom <= h.top || r.top >= h.bottom || r.right <= h.left || r.left >= h.right; }), await p.textContent("#toast"));
   await p.keyboard.press("Escape");
 
   // 4c. craft #13 / #11: targeting copy names tapping, on phones and with a keyboard, and stays on one line at 375 px
@@ -517,7 +522,7 @@ module.exports = async function ({ browser, url, ck, shot }) {
   await p.goto(page); await p.waitForSelector("#sh-howto:not([hidden])"); await p.click("#howto-play");
   await set(p, [0, 0, 3, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], { moves: 0, flushes: 0 });
   await p.keyboard.press("ArrowLeft"); await p.evaluate(() => window.__three.settle());
-  ck("before any flush, the hint band explains the rainbow flush", (await p.textContent("#hint")) === "Tip: line up 3, 6, 9 in a row or column for a rainbow flush.", await p.textContent("#hint"));
+  ck("before any flush, the hint band explains the rainbow flush", (await p.textContent("#hint")) === "Tip: line up 3, 6, 9 for a rainbow flush.", await p.textContent("#hint")); // TRIAGE6 S1: one line at 375 px
   ck("the tip fits the hint band (two lines at most) at 390", await p.evaluate(() => { const h = document.getElementById("hint"); return h.scrollHeight <= h.clientHeight + 1; }));
   await set(p, FLUSH, { moves: 5, score: 0 });
   await p.keyboard.press("ArrowLeft"); await p.evaluate(() => window.__three.settle());
@@ -607,7 +612,9 @@ module.exports = async function ({ browser, url, ck, shot }) {
   };
   await require("./_tiers.cjs")({ browser, url, ck, shot }, {
     id: "three", api: "__three", key: "numberics_three_v1",
-    rules: { medium: /or a join as big as your top tile \(18 up\)/, easy: /or a join half your top tile or more \(9 up\)/ },
+    rules: { medium: /^Smash: earned by a flush or a big join\.$/, easy: /^Smash: earned by a flush or a big join\.$/ },
+    level: { easy: "Easy: the most power-ups, same board.", hard: "Hard: power-ups only for a flush." }, howto: "openHowto",
+    step3: /^Line up 3, 6, 9 in a row or column, either way round, for a rainbow flush\. On Easy, a flush or a join at least half your biggest tile this game, 9 or more, earns a power-up\./,
     easy: (p, tr) => board3(9, 9, tr)(p), medium: (p, tr) => board3(18, 18, tr)(p),
     made: { easy: /^Made 18 \+1 (Undo|Smash|Swap|Third)$/, medium: /^Made 36 \+1 (Undo|Smash|Swap|Third)$/ },
     oldSave: { bestScore: 5000, bestUsed: 0, base: 5000, seen: true, flushed: true,
@@ -631,6 +638,25 @@ module.exports = async function ({ browser, url, ck, shot }) {
     const r9 = await p9.evaluate(() => ({ flushes: window.__three.state.flushes, hard: window.NumbericsTrophies.has("thr_hard") }));
     ck("Hard trophy (" + tier + "): the swipe made the tenth flush", r9.flushes === 10, JSON.stringify(r9));
     ck("Hard trophy (" + tier + "): Colour storm " + (tier === "hard" ? "is earned" : "is not earned"), r9.hard === (tier === "hard"), JSON.stringify(r9));
+    // TRIAGE6 S11: a tenth flush that a Swap lined up never counts for Colour storm (run.swiped stays 9)
+    if (tier === "hard") {
+      await p9.evaluate(() => { const o = JSON.parse(localStorage.getItem("numberics_trophies_v1")); delete o.got.thr_hard;
+        localStorage.setItem("numberics_trophies_v1", JSON.stringify(o)); });
+      await set(p9, [3, 9, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1], { flushes: 9, moves: 3, score: 0, power: { undo: 0, smash: 0, swap: 1, third: 0 }, free: false });
+      const bx9 = await p9.locator("#board").boundingBox();
+      const tap9 = (cell) => p9.mouse.click(bx9.x + bx9.width * ((cell % 4) + 0.5) / 4, bx9.y + bx9.height * (Math.floor(cell / 4) + 0.5) / 4);
+      await p9.keyboard.press("3"); await tap9(1); await tap9(2); await p9.waitForTimeout(900);
+      await p9.keyboard.press("ArrowDown"); await p9.waitForTimeout(900);
+      const q9 = await p9.evaluate(() => ({ flushes: window.__three.state.flushes, swiped: window.__three.swiped, hard: NumbericsTrophies.has("thr_hard") }));
+      ck("S11: a flush a Swap lined up is not a swiped flush, so ten flushes with it earn no Colour storm", q9.flushes === 10 && q9.swiped === 9 && !q9.hard, JSON.stringify(q9));
+      // a swiped flush counts; Undo of that swipe takes its count back
+      await set(p9, FLUSH, { flushes: 0, moves: 3, score: 0, power: { undo: 1, smash: 0, swap: 0, third: 0 }, free: false });
+      await p9.keyboard.press("ArrowLeft"); await p9.waitForTimeout(900);
+      const a9 = await p9.evaluate(() => window.__three.swiped);
+      await p9.keyboard.press("u"); await p9.waitForTimeout(300);
+      const u9 = await p9.evaluate(() => ({ swiped: window.__three.swiped, flushes: window.__three.state.flushes }));
+      ck("S11: a swipe's flush counts as swiped, and Undo takes it back", a9 === 1 && u9.swiped === 0 && u9.flushes === 0, a9 + " " + JSON.stringify(u9));
+    }
     ck("Hard trophy (" + tier + "): no page errors", e9.length === 0, e9.join(" | "));
     await c9.close();
   }

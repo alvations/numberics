@@ -448,7 +448,7 @@ module.exports = async function ({ browser, url, ck, shot }) {
   await forge(p, { owner: B([2], []), turn: 1, power: { undo: 0, erase: 0, peek: 0, double: 0 } });
   await p.locator("#tray .pw").nth(2).click({ force: true });
   ck("the tray says Peek stops the reward", /Win a round without Erase, Double or Peek to earn one\./.test(await p.textContent("#hint")), await p.textContent("#hint"));
-  ck("Erase says the claim must be a different number", /then claim a different one/.test(await p.locator("#tray .pw").nth(1).getAttribute("title")));
+  ck("Erase says the claim must be a different number", /Then claim a different one/.test(await p.locator("#tray .pw").nth(1).getAttribute("title")));
   // the view toggle is a quiet segment, not a button like New game (craft #2)
   ck("view toggle is a segment, New game is a button", await p.locator(".views.seg").count() === 1 && await p.locator(".views .btn").count() === 0 && await p.locator("#new.btn").count() === 1);
   ck("no page errors (round 3)", errs4.length === 0, errs4.join("|"));

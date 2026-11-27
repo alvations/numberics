@@ -96,10 +96,10 @@ module.exports = async function ({ browser, url, ck, shot }) {
   await p.evaluate(() => { const s = window.__fibonacci.state; s.power = { undo: 0, smash: 0, swap: 0, boost: 0 }; s.prev = null; window.__fibonacci.state = s; });
   ck("empty slots are aria-disabled, never disabled", await p.evaluate(() => [...document.querySelectorAll("#tray .pw")].every(b => !b.disabled && b.getAttribute("aria-disabled") === "true")));
   await p.locator("#tray .pw").nth(3).click({ force: true });
-  ck("tapping an empty Boost explains it and how to earn it (Medium, a first visit)", /^Boost: Step a tile up one Fibonacci number \(1 becomes 2\)\. Earned by a join that makes your top tile or the one below it \(55 up\)\.$/.test(await p.textContent("#hint")));
+  ck("tapping an empty Boost says how Medium earns it, in one line (Medium, a first visit; TRIAGE6 S1)", (await p.textContent("#hint")) === "Boost: earned by big joins, from 55 up.", await p.textContent("#hint"));
   ck("no targeting from an empty slot", await p.locator("#board.targeting").count() === 0);
   await p.keyboard.press("1");
-  ck("key 1 on an empty Undo explains it too", /^Undo: Take back the last move\./.test(await p.textContent("#hint")));
+  ck("key 1 on an empty Undo explains it too", (await p.textContent("#hint")) === "Undo: earned by big joins, from 55 up.", await p.textContent("#hint"));
   ck("tooltip voice is '1: Undo. Take back the last move.'", (await p.locator("#tray .pw").nth(0).getAttribute("title")) === "1: Undo. Take back the last move.");
   await shot(p, "info");
 
@@ -196,7 +196,7 @@ module.exports = async function ({ browser, url, ck, shot }) {
   await p.goto(page);
   ck("the run survives a broken snapshot", await p.evaluate(() => window.__fibonacci.state.moves === 4 && window.__fibonacci.state.prev === null));
   await p.keyboard.press("1");
-  ck("Undo with no snapshot explains instead of throwing", e4.length === 0 && /Nothing to take back yet/.test(await p.textContent("#hint")), e4.join("|"));
+  ck("Undo with no snapshot explains instead of throwing", e4.length === 0 && (await p.textContent("#hint")) === "Undo: nothing to take back yet.", e4.join("|"));
   await ctx.close();
 
   // 7d. phone: targeting hints never mention Esc (cold #5) and stay on one line, so the board does not jump
@@ -296,7 +296,8 @@ module.exports = async function ({ browser, url, ck, shot }) {
     await p.locator("#sh-howto .step").count() === 3 && await p.locator("#sh-howto .step .pv .mt").count() >= 7);
   const steps = await p.$$eval("#sh-howto .step p", a => a.map(x => x.textContent));
   ck("how-to copy is the spec's (9.2)", JSON.stringify(steps) === JSON.stringify(["Swipe to slide every tile.",
-    "Neighbours in the run join: 1 and 1, 1 and 2, 2 and 3, 3 and 5.", "Equal tiles do not join, except 1 and 1."]), steps.join("|"));
+    "Neighbours in the run join: 1 and 1, 1 and 2, 2 and 3, 3 and 5.", "Equal tiles do not join, except 1 and 1. On Medium, a join that " +
+    "makes your top tile or the number below it, 55 or more, earns a power-up. Easy, Medium and Hard change only how often."]), steps.join("|")); // S12, cold #2
   // TRIAGE4 (cold): step 1 shows a slide, not a join: one number only (the same 3 before and after), in a row of cells
   ck("how-to step 1 is a slide: the same number at both ends, nothing else", await p.evaluate(() => {
     const pv = document.querySelector("#sh-howto .step .pv"), nums = [...pv.querySelectorAll(".mt:not(.cell)")].map(x => x.textContent);
@@ -364,7 +365,9 @@ module.exports = async function ({ browser, url, ck, shot }) {
   ck("a new 55 rings in gold", await p.locator("#tiles .tile .ring").count() === 1);
   await p.waitForTimeout(700);
   const s2 = await p.evaluate(() => window.__snd.map(x => x[0]));
-  ck("best() and power() chime after the pop; the ring is gone after it plays", s2.includes("best") && s2.includes("power") && await p.locator("#tiles .ring").count() === 0, s2.join(","));
+  // the ring lasts slide + pop + 420 ms (+20), about 730 ms: wait for it to go, never longer than 1.5 s
+  const ringGone = await p.waitForFunction(() => !document.querySelector("#tiles .ring"), null, { timeout: 1500 }).then(() => true, () => false);
+  ck("best() and power() chime after the pop; the ring is gone after it plays", s2.includes("best") && s2.includes("power") && ringGone, s2.join(","));
   // power-ups animate: Smash fades out, Boost pops, Swap slides, Undo cross-fades
   await put(p, row16([3, 0, 0, 5]), { power: { undo: 1, smash: 1, swap: 1, boost: 1 } });
   const box2 = await p.locator("#board").boundingBox();
@@ -468,9 +471,11 @@ module.exports = async function ({ browser, url, ck, shot }) {
   };
   await require("./_tiers.cjs")({ browser, url, ck, shot }, {
     id: "fibonacci", api: "__fibonacci", key: "numberics_fibonacci_v1",
-    rules: { medium: /makes your top tile or the one below it \(55 up\)/, easy: /makes your top tile or one of the 3 below it \(55 up\)/ },
-    easy: (p, tr) => boardF(7, 8, tr)(p), medium: (p, tr) => boardF(9, 10, tr)(p), // 21 + 34 = 55 and 55 + 89 = 144, top 233
-    made: { easy: /^Made 55 \+1 (Undo|Smash|Swap|Boost)$/, medium: /^Made 144 \+1 (Undo|Smash|Swap|Boost)$/ },
+    rules: { medium: /^Smash: earned by big joins, from 55 up\.$/, easy: /^Smash: earned by big joins, from 34 up\.$/ },
+    easy: (p, tr) => boardF(8, 9, tr)(p), medium: (p, tr) => boardF(9, 10, tr)(p), // 34 + 55 = 89 and 55 + 89 = 144, top 233
+    made: { easy: /^Made 89 \+1 (Undo|Smash|Swap|Boost)$/, medium: /^Made 144 \+1 (Undo|Smash|Swap|Boost)$/ },
+    level: { easy: "Easy: the most power-ups, same board.", hard: "Hard: power-ups only for a new top tile." },
+    step3: /^Equal tiles do not join, except 1 and 1\. On Easy, a join that makes your top tile or one of the two numbers below it, 34 or more, earns a power-up\./,
     oldSave: { bestScore: 5000, bestTop: 13, runBest: 5000,
       state: { size: 4, grid: [10, 11, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 12], score: 1200, top: 12, moves: 40, seed: 99, over: false,
         power: { undo: 1, smash: 0, swap: 0, boost: 0 }, prev: null, free: false } },
@@ -496,6 +501,16 @@ module.exports = async function ({ browser, url, ck, shot }) {
     const r8 = await p8.evaluate(() => ({ top: window.__fibonacci.state.top, hard: window.NumbericsTrophies.has("fib_hard") }));
     ck("Hard trophy (" + tier + "): the join made 1597", r8.top === 16, JSON.stringify(r8));
     ck("Hard trophy (" + tier + "): Steep spiral " + (tier === "hard" ? "is earned" : "is not earned"), r8.hard === (tier === "hard"), JSON.stringify(r8));
+    // TRIAGE6 S11: a 1597 joined from a Swapped or Boosted 987 is marked, so it never earns Steep spiral
+    if (tier === "hard") {
+      await p8.evaluate(() => { const o = JSON.parse(localStorage.getItem("numberics_trophies_v1")); delete o.got.fib_hard;
+        localStorage.setItem("numberics_trophies_v1", JSON.stringify(o));
+        const s = window.__fibonacci.state; s.grid = new Array(16).fill(0); s.grid[0] = 14; s.grid[1] = 15; s.grid[15] = 1; s.top = 16;
+        s.marks = new Array(16).fill(0); s.marks[1] = 1; s.prev = null; s.free = false; s.over = false; window.__fibonacci.state = s; });
+      await p8.keyboard.press("ArrowLeft"); await p8.waitForTimeout(900);
+      const m8 = await p8.evaluate(() => ({ g: window.__fibonacci.state.grid[0], mk: window.__fibonacci.state.marks[0], hard: NumbericsTrophies.has("fib_hard") }));
+      ck("S11: a 1597 joined from a boosted 987 is marked and earns no Hard trophy", m8.g === 16 && m8.mk === 1 && !m8.hard, JSON.stringify(m8));
+    }
     ck("Hard trophy (" + tier + "): no page errors", e8.length === 0, e8.join(" | "));
     await c8.close();
   }

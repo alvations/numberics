@@ -20,12 +20,12 @@
   };
   function S() { return w.NumbericsSettings || null; }
   function isMuted() { try { return !!(S() && S().muted && S().muted()); } catch (e) { return false; } }
-  // the Sound button shows the state: pressed = muted; its name says what a tap does
+  // a toggle named "Mute": "Mute, pressed" when muted (TRIAGE6 S8)
   function syncMute() {
     var b = doc.querySelector("#topbar .tb-mute"); if (!b) return;
     var m = isMuted();
     b.setAttribute("aria-pressed", String(m)); b.classList.toggle("muted", m);
-    b.setAttribute("aria-label", "Mute sound and music");
+    b.setAttribute("aria-label", "Mute");
     b.title = m ? "Sound and music are off" : "Sound and music are on";
   }
   function mute() {
@@ -54,7 +54,7 @@
     el.innerHTML = '<a class="tb-home" href="' + (root || "./") + '" aria-label="Numberics home">' + MARK + '<span class="tb-word">Numberics</span></a>' +
       '<span class="tb-sp"></span>' +
       '<button class="tb-btn tb-games" type="button" data-open="games" aria-label="Games">' + ICON.games + '<span class="tb-lbl">Games</span></button>' +
-      '<button class="tb-btn tb-mute" type="button" data-open="mute" aria-pressed="false" aria-label="Mute sound and music">' + ICON.sound + "</button>" +
+      '<button class="tb-btn tb-mute" type="button" data-open="mute" aria-pressed="false" aria-label="Mute">' + ICON.sound + "</button>" +
       '<button class="tb-btn" type="button" data-open="trophies" aria-label="Trophies">' + ICON.trophies + '<span class="tb-dot" hidden></span></button>' +
       '<button class="tb-btn" type="button" data-open="settings" aria-label="Settings">' + ICON.settings + "</button>";
     Array.prototype.forEach.call(el.querySelectorAll("[data-open]"), function (b) {

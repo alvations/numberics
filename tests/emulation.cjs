@@ -92,11 +92,11 @@ const ck = (n, c, d) => { if (c) pass++; else { fail++; console.log("FAIL", n, d
   ck("tray tooltip voice: 2: Smash. Remove one tile.", (await p.getAttribute("#tray .pw:nth-child(2)", "title")) === "2: Smash. Remove one tile.");
   ck("tray aria-label carries the count", /^Smash, 0 left\./.test(await p.getAttribute("#tray .pw:nth-child(2)", "aria-label")));
   await p.click("#tray .pw:nth-child(2)", { force: true });
-  ck("tapping an empty Smash explains it and how to earn it", /^Smash: Remove one tile\. Each join that makes a tile as big as your biggest, from 32 up, earns/.test(await p.textContent("#hint")));
+  ck("tapping an empty Smash says how it is earned, in one line (TRIAGE6 S1)", (await p.textContent("#hint")) === "Smash: earned by big joins, from 32 up.", await p.textContent("#hint"));
   await p.click("#tray .pw:nth-child(1)", { force: true });
-  ck("tapping Undo with nothing to rewind explains why", /^Undo: Take back the last move\. Undo goes back one move/.test(await p.textContent("#hint")));
+  ck("tapping Undo with nothing to rewind explains why", (await p.textContent("#hint")) === "Undo: make a move first.", await p.textContent("#hint"));
   await p.keyboard.press("4");
-  ck("key 4 on an empty Boost explains it too", /^Boost: Double one tile/.test(await p.textContent("#hint")));
+  ck("key 4 on an empty Boost explains it too", (await p.textContent("#hint")) === "Boost: earned by big joins, from 32 up.", await p.textContent("#hint"));
   ck("no horizontal scroll at 375px", await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   await p.evaluate(() => { const s = window.__numberics.state; s.top = 0; window.__numberics.state = s; });
   ck("an empty Top tile pill says none, dimmed (R11)", (await p.textContent("#top")) === "none" && await p.locator("#top.none").count() === 1);
@@ -124,8 +124,11 @@ const ck = (n, c, d) => { if (c) pass++; else { fail++; console.log("FAIL", n, d
   await p.keyboard.press("Escape");
   await p.keyboard.press("4"); for (let i = 0; i < 3; i++) { await p.keyboard.press("ArrowLeft"); await p.keyboard.press("ArrowUp"); } await p.keyboard.press("Enter"); // cell 0 = 4, the top
   ck("boost to a new top tile says it earns no reward", /Boosted to 32\. Boosted tiles earn no reward\./.test(await p.textContent("#toast")) && await p.evaluate(() => !document.getElementById("toast").classList.contains("bad")));
-  const tb = await p.evaluate(() => { const t = document.getElementById("toast").getBoundingClientRect(); return [t.top, t.bottom, document.querySelector("h1").getBoundingClientRect().bottom, document.getElementById("board").getBoundingClientRect().top, document.getElementById("games").getBoundingClientRect().top]; });
-  ck("toast sits inside the top of the board, clear of the title and the games row (F2)", tb[0] >= tb[2] && tb[0] <= tb[3] + 40 && tb[1] < tb[4], JSON.stringify(tb));
+  // F2 superseded by TRIAGE6 S6: one family toast position that never covers the board, the hint or the tier row
+  const tb = await p.evaluate(() => { const o = (e) => { const a = document.getElementById("toast").getBoundingClientRect(), b = e.getBoundingClientRect();
+    return !(a.bottom <= b.top || a.top >= b.bottom || a.right <= b.left || a.left >= b.right); };
+    return { on: document.getElementById("toast").classList.contains("on"), board: o(document.getElementById("board")), hint: o(document.getElementById("hint")), tier: o(document.getElementById("diff")) }; });
+  ck("toast shows clear of the board, the hint and the tier row (F2, TRIAGE6 S6)", tb.on && !tb.board && !tb.hint && !tb.tier, JSON.stringify(tb));
   // Enter on a focused button presses that button only (R9)
   await p.evaluate(() => { const s = window.__numberics.state; s.power = { undo: 0, smash: 1, swap: 0, boost: 0 }; s.moves = 5; window.__numberics.state = s; });
   const g0 = await p.evaluate(() => JSON.stringify(window.__numberics.state.grid));
@@ -463,7 +466,7 @@ const ck = (n, c, d) => { if (c) pass++; else { fail++; console.log("FAIL", n, d
   // first visit: the How to play sheet opens by itself, once; a returning Two player never sees it unasked
   ctx = await browser.newContext({ viewport: { width: 390, height: 844 } }); p = await ctx.newPage(); await p.goto(two);
   ck("first visit: How to play opens by itself with three steps", await p.isVisible("#sh-howto") && await p.locator("#sh-howto .step").count() === 3);
-  ck("its steps read as the spec", (await p.textContent("#sh-howto .howto")).includes("Make a tile as big as your biggest, from 32 up, to earn a power-up. There is no top tile.")); // a first visit is Medium (O-12)
+  ck("its steps read as the spec", (await p.textContent("#sh-howto .howto")).includes("On Medium, make a tile as big as your biggest tile this game, 32 or more, to earn a power-up. Easy, Medium and Hard change only how often. There is no top tile.")); // a first visit is Medium (O-12); TRIAGE6 S12
   await shot(p, "d-two-howto");
   const mv8 = await p.evaluate(() => window.__numberics.state.moves);
   await p.keyboard.press("ArrowLeft");

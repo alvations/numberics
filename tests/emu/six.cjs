@@ -69,7 +69,7 @@ module.exports = async function ({ browser, url, ck, shot }) {
   await p.keyboard.press("+"); await p.keyboard.press("+"); await p.keyboard.press("ArrowLeft"); await p.keyboard.press("ArrowLeft"); await p.keyboard.press("ArrowLeft"); await p.keyboard.press("ArrowLeft");
   await p.keyboard.press("!"); await p.keyboard.press("!"); // (sqrt 0)! is 1, fine; now an inexact one
   await p.evaluate(() => { const s = JSON.parse(JSON.stringify(window.__six.state)); s.cur = { g: ["/", "+"], u: [0, 0, 0], b: [] }; window.__six.state = s; });
-  ck("no exact value states the exactness rule", (await p.textContent("#val")).trim() === "= no exact value" && /whole number or a fraction/.test(await p.textContent("#hint")));
+  ck("no exact value states the exactness rule", (await p.textContent("#val")).trim() === "= no exact value" && /whole or a fraction/.test(await p.textContent("#hint")));
   await p.evaluate(() => { const s = JSON.parse(JSON.stringify(window.__six.state)); s.cur = window.__six.E.blank(3); window.__six.state = s; });
   await p.focus("#board");
   // (0! + 0! + 0!)!  : cursor on the 1st number
@@ -174,6 +174,8 @@ module.exports = async function ({ browser, url, ck, shot }) {
   ck("Daily tiers climb", await p.evaluate(() => JSON.stringify(window.__six.state.lines.map(l => l.t)) === JSON.stringify(window.__six.E.DAILY)));
   await p.click("#reveal");
   ck("Daily: first tap says it gives up the line", /gives up the line/.test(await p.textContent("#hint")));
+  ck("TRIAGE6 S15: Daily's Show answer asks \"Sure?\" first and shows nothing yet (cold #10)", /^Sure\?/.test(await p.textContent("#reveal")) &&
+     !(await st(p)).done && (await st(p)).mode === "daily", await p.textContent("#reveal"));
   await p.click('#modes button[data-mode="climb"]'); await p.click("#reveal");
   ck("an armed Show answer does not carry over to another mode", !(await st(p)).done && /Ends run/.test(await p.textContent("#reveal")));
   await p.locator('.gp[data-g="0"]').click(); await p.click("#clear");
@@ -191,8 +193,11 @@ module.exports = async function ({ browser, url, ck, shot }) {
     window.__six.state = s;
   });
   ck("no horizontal scroll at 375px", await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  // measure the line at rest: a new line slides in, so wait for its animations to end first
+  await p.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished.catch(() => 0))));
+  await p.waitForTimeout(50);
   const lb = await p.locator("#line").boundingBox(), bb = await p.locator("#board").boundingBox();
-  ck("long line stays inside the board", lb.x >= bb.x && lb.x + lb.width <= bb.x + bb.width + 0.5);
+  ck("long line stays inside the board", lb.x >= bb.x && lb.x + lb.width <= bb.x + bb.width + 0.5, JSON.stringify([lb, bb, await p.getAttribute("#line", "class")]));
   await shot(p, "long");
   ck("no page errors", errs.length === 0, errs.join("|"));
   await ctx.close();
@@ -549,7 +554,7 @@ module.exports = async function ({ browser, url, ck, shot }) {
     const lum = c => { const v = c.match(/[\d.]+/g).slice(0, 3).map(x => { x = x / 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
     const con = x => { const a = lum(x.color), b = lum(x.bg); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); };
     ck(theme + ": the sign chip text reads on its chip (contrast at least 4.5)", con(lab[0]) >= 4.5, con(lab[0]).toFixed(2));
-    ck(theme + ": with a sign on a number the hint says how it comes off (cold #27)", (await p.textContent("#hint")) === "Tap a number again to change its sign, or take it off.", await p.textContent("#hint"));
+    ck(theme + ": with a sign on a number the hint says how it comes off (cold #27)", (await p.textContent("#hint")) === "Tap it again to change or clear its sign.", await p.textContent("#hint"));
     ck(theme + ": the expression line shows when it adds brackets or signs", await p.locator("#expr.same").count() === 0);
     await p.evaluate(() => { const s = JSON.parse(JSON.stringify(window.__six.state)); s.cur.u[1] = 0; s.cur.b = []; s.cur.g = ["+", ""]; window.__six.state = s; });
     ck(theme + ": plain signs only: the expression line is hidden (it repeats the tiles, craft #39), its height kept", await p.locator("#expr.same").count() === 1 && await p.evaluate(() => { const e = document.getElementById("expr"); return getComputedStyle(e).opacity === "0" && e.getBoundingClientRect().height > 10 && e.textContent.length > 0; }));

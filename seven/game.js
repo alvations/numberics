@@ -624,22 +624,7 @@
   document.addEventListener("visibilitychange", resync);
   window.addEventListener("pageshow", function (e) { if (e.persisted) resync(); });
 
-  // ---- the toast never covers the level line (cold #30): it sits over the title, and on a wide screen ends before
-  // the stats; otherwise it keeps the shared place ----
-  function liftToast() {
-    var el = $("toast"), br = document.querySelector("header .brand"), sts = document.querySelector("header .stats");
-    if (!el || !br || !el.classList.contains("on")) return;
-    var r = br.getBoundingClientRect(), h = el.offsetHeight || 34, tw = el.offsetWidth, left = "";
-    var set = function (k, v) { if (el.style[k] !== v) el.style[k] = v; };
-    if (!r.height || r.top < 0 || r.bottom > window.innerHeight) return set("left", "");
-    var s = sts && sts.getBoundingClientRect();
-    if (s && s.height && s.top < r.bottom && s.bottom > r.top) { // one row: title left, stats right
-      if (r.left + tw > s.left - 8) return set("left", "");
-      left = Math.round(r.left + tw / 2) + "px";
-    }
-    set("left", left); set("top", Math.max(4, Math.round(r.top + r.height / 2 - h / 2)) + "px");
-  }
-  try { new MutationObserver(liftToast).observe($("toast"), { attributes: true, attributeFilter: ["class", "style"] }); } catch (e) { /* the shared place */ }
+  // the toast keeps the family's one place (shared/kit.js, TRIAGE6 S6)
 
   // ---- how to play (REDESIGN.md 1.3, 9.7): three drawn steps in the shared sheet ----
   function md(v, cls) {

@@ -78,8 +78,8 @@
   var PW = { undo: "Undo", split: "Split", shield: "Shield", nudge: "Nudge" };
   // S12 (mechanics #7): Undo says its cost before it is paid, in its info line and in the first tap's ask
   var UNDO_COST = "No rewards for the rest of this round.";
-  var DESC = { undo: "Take back your turn and the computer's reply. " + UNDO_COST, split: "Move one point from your tile onto your other tile.",
-    shield: "Your tile cannot be hit on the computer's next turn. You still move.", nudge: "Add 1 to a computer tile or take 1 off yours." };
+  var DESC = { undo: "Take back your turn and its reply. " + UNDO_COST, split: "Move a point to your other tile.", // TRIAGE6 S1: one line
+    shield: "No hits on your tile next turn. You still move.", nudge: "Their tile +1, or yours -1." };
   var DEFS = N.POWERS.map(function (p) { return { id: p, label: PW[p], desc: DESC[p] }; });
   var EARN = "Burst a computer tile to earn one. Only you have power-ups.";
   var PW_HINT = { undo: "Tap Undo again: no more rewards this round.", split: "Tap the tile to take 1 from.",

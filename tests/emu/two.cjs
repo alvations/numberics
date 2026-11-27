@@ -19,13 +19,20 @@ module.exports = async function ({ browser, url, ck, shot }) {
   ck("the row sits above the tray", await p.evaluate(() => { const d = document.getElementById("diff").getBoundingClientRect(), t = document.getElementById("tray").getBoundingClientRect(); return d.bottom <= t.top + 1; }));
   ck("no horizontal scroll at 375px", await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   await p.click("#tray .pw:nth-child(2)", { force: true }); // an empty Smash slot explains how to earn
-  ck("the tray says Medium's rule", /as big as your biggest, from 32 up/.test(await p.textContent("#hint")));
+  ck("the tray says how Medium earns it, in one short line (TRIAGE6 S1)", (await p.textContent("#hint")) === "Smash: earned by big joins, from 32 up.", await p.textContent("#hint"));
 
   // 2. no run yet: Easy starts a new Easy game at once; the choice survives a reload
   await p.click('#diff button[data-diff="easy"]');
   ck("Easy at once with no run", await p.evaluate(() => window.__numberics.state.tier === "easy") && await pressed(p) === "easy");
+  ck("S12: picking a level says what it does, in the hint", (await p.textContent("#hint")) === "Easy: the most power-ups, same board.", await p.textContent("#hint"));
+  ck("S13: a level picked with no run finishes nothing", !(await p.evaluate(() => NumbericsTrophies.has("fam_first"))));
+  // S12: How to play follows the level in play and says what the levels do
+  await p.evaluate(() => window.__numberics.howto()); await p.waitForSelector("#sh-howto:not([hidden])");
+  const step3 = await p.evaluate(() => document.querySelectorAll("#sh-howto .howto .step p")[2].textContent);
+  ck("S12: How to play's third step follows Easy and names the levels", /^On Easy, make a tile at least half your biggest tile this game, 32 or more/.test(step3) && /Easy, Medium and Hard change only how often/.test(step3), step3);
+  await p.keyboard.press("Escape");
   await p.click("#tray .pw:nth-child(2)", { force: true });
-  ck("the tray says Easy's rule", /at least half your biggest/.test(await p.textContent("#hint")));
+  ck("the tray says how Easy earns it", (await p.textContent("#hint")) === "Smash: earned by big joins, from 32 up.", await p.textContent("#hint"));
   for (let i = 0; i < 6; i++) await p.keyboard.press(["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"][i % 4]);
   await p.waitForTimeout(250); await flushSave(p);
   const mv = await p.evaluate(() => window.__numberics.state.moves);
@@ -33,12 +40,24 @@ module.exports = async function ({ browser, url, ck, shot }) {
   ck("Easy and the run survive a reload", await p.evaluate(() => window.__numberics.state.tier === "easy") && await p.evaluate(() => window.__numberics.state.moves) === mv && await pressed(p) === "easy");
 
   // 3. mid-run: Hard asks Sure? first, the hint says why; the second tap starts a Hard game
+  // S9: the hint names the button as it now reads, and when the Sure? lapses the hint says what it said before
+  await p.click("#tray .pw:nth-child(3)", { force: true });
+  const before = await p.textContent("#hint");
   await p.click('#diff button[data-diff="hard"]');
   ck("mid-run: Sure? on the button", (await p.textContent('#diff button[data-diff="hard"]')) === "Sure?");
-  ck("mid-run: the hint says it ends the run", /Tap Hard again: this ends the run\./.test(await p.textContent("#hint")));
+  ck("mid-run: the hint names Sure? and the level (S9)", (await p.textContent("#hint")) === "Tap Sure? to play Hard. This ends the run.", await p.textContent("#hint"));
+  await p.waitForTimeout(3200);
+  ck("S9: the lapsed Sure? gives the hint back as it was", (await p.textContent("#hint")) === before && (await p.textContent('#diff button[data-diff="hard"]')) === "Hard", before + " / " + await p.textContent("#hint"));
+  // S8: Enter on the focused button: the hint never says Tap
+  await p.focus('#diff button[data-diff="hard"]'); await p.keyboard.press("Enter");
+  ck("S8: with Enter the hint says Press, never Tap", (await p.textContent("#hint")) === "Press again to play Hard. This ends the run." && (await p.textContent('#diff button[data-diff="hard"]')) === "Sure?", await p.textContent("#hint"));
+  await p.waitForTimeout(3200);
+  await p.click('#diff button[data-diff="hard"]');
   ck("mid-run: still Easy after one tap", await p.evaluate(() => window.__numberics.state.tier === "easy" && window.__numberics.state.moves > 0));
   await p.click('#diff button[data-diff="hard"]');
   ck("second tap: a new Hard game", await p.evaluate(() => { const s = window.__numberics.state; return !("tier" in s) && s.moves === 0; }) && await pressed(p) === "hard");
+  ck("S12: the confirmed level says what it does", (await p.textContent("#hint")) === "Hard: power-ups only for a new top tile.", await p.textContent("#hint"));
+  ck("S13: the run it replaced is finished (Hello, numbers)", await p.evaluate(() => NumbericsTrophies.has("fam_first")));
   ck("the label is back", (await p.textContent('#diff button[data-diff="hard"]')) === "Hard");
   await p.waitForTimeout(3100);
   // the Sure? lapses after 3 s
@@ -162,7 +181,26 @@ module.exports = async function ({ browser, url, ck, shot }) {
     ck("Hard trophy (" + tier + "): the join made 2048", r7.top === 11, JSON.stringify(r7));
     ck("Hard trophy (" + tier + "): The old finish line pays on every tier", r7.old === true, JSON.stringify(r7));
     ck("Hard trophy (" + tier + "): The old way " + (tier === "hard" ? "is earned" : "is not earned"), r7.hard === (tier === "hard"), JSON.stringify(r7));
+    // TRIAGE6 S11: a 2048 a Boosted or Swapped 1024 made is marked, so it never earns The old way (The old finish line still)
+    if (tier === "hard") {
+      await p7.evaluate(() => { const s = window.__numberics.state; s.grid = new Array(16).fill(0); s.grid[0] = 10; s.grid[1] = 10; s.grid[15] = 2;
+        s.top = 11; s.marks = new Array(16).fill(0); s.marks[1] = 1; s.over = false; s.prev = null; s.free = false; window.__numberics.state = s; });
+      await p7.evaluate(() => { const T = NumbericsTrophies, o = JSON.parse(localStorage.getItem("numberics_trophies_v1"));
+        delete o.got.two_hard; localStorage.setItem("numberics_trophies_v1", JSON.stringify(o)); });
+      await p7.keyboard.press("ArrowLeft"); await p7.waitForTimeout(400);
+      const m7 = await p7.evaluate(() => ({ g: window.__numberics.state.grid[0], mk: window.__numberics.state.marks[0], hard: NumbericsTrophies.has("two_hard") }));
+      ck("S11: a 2048 joined from a boosted 1024 is marked and earns no Hard trophy", m7.g === 11 && m7.mk === 1 && !m7.hard, JSON.stringify(m7));
+    }
     ck("Hard trophy (" + tier + "): no page errors", e7.length === 0, e7.join(" | "));
     await c7.close();
   }
+  // 8. S13: New game after a run with moves finishes it (fam_first), on a fresh device
+  const c8 = await browser.newContext({ viewport: { width: 375, height: 812 } }); await seen(c8);
+  const p8 = await c8.newPage(); await p8.goto(page);
+  await p8.keyboard.press("ArrowLeft"); await p8.keyboard.press("ArrowDown"); await p8.waitForTimeout(300);
+  ck("S13: no trophy yet mid-run", !(await p8.evaluate(() => NumbericsTrophies.has("fam_first"))));
+  await p8.click("#new"); await p8.click("#new");
+  ck("S13: New game after a run earns Hello, numbers", await p8.evaluate(() => NumbericsTrophies.has("fam_first") && window.__numberics.state.moves === 0));
+  await c8.close();
+  await require("./_tiers.cjs").hints({ browser, url, ck }, "two", "__numberics");
 };

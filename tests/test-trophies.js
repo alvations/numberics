@@ -38,9 +38,9 @@ const CASES = {
   fib_chain: ["fibonacci", "move", { merges: 2 }, { merges: 3 }],
   fib_run: ["fibonacci", "move", { grid: [3, 5, 8, 13].concat(g16(0).slice(4)) }, { grid: [21, 13, 8, 5].concat(g16(0).slice(4)) }],
   fib_long: ["fibonacci", "move", { moves: 499 }, { moves: 500 }],
-  fib_hard: ["fibonacci", "end", { value: 987, tier: "hard" }, { value: 1597, tier: "hard" }],
+  fib_hard: ["fibonacci", "end", { value: 1597, honest: 987, tier: "hard" }, { value: 1597, honest: 1597, tier: "hard" }],
   two_128: ["two", "move", { top: 6 }, { top: 7 }], two_2048: ["two", "move", { top: 10 }, { top: 11 }],
-  two_hard: ["two", "move", { top: 10, tier: "hard" }, { top: 11, tier: "hard" }],
+  two_hard: ["two", "move", { top: 11, honest: 10, tier: "hard" }, { top: 11, honest: 11, tier: "hard" }],
   two_4096: ["two", "end", { top: 11 }, { top: 12 }], two_8192: ["two", "move", { top: 12 }, { top: 13 }],
   two_pure: ["two", "move", { top: 9, run: { used: 0 } }, { top: 10, run: { used: 0 } }],
   two_score: ["two", "end", { score: 19999 }, { score: 20000 }], two_chain: ["two", "move", { merges: 3 }, { merges: 4 }],
@@ -51,7 +51,7 @@ const CASES = {
   thr_double: ["three", "swipe", { flushes: 1 }, { flushes: 2 }],
   thr_mono: ["three", "swipe", { grid: g16(3).map((v, i) => i === 9 ? 2 : v) }, { grid: g16(3) }],
   thr_long: ["three", "swipe", { moves: 299 }, { moves: 300 }],
-  thr_hard: ["three", "swipe", { tier: "hard", run: { flushes: 9 } }, { tier: "hard", run: { flushes: 10 } }],
+  thr_hard: ["three", "swipe", { tier: "hard", run: { flushes: 10, swiped: 9 } }, { tier: "hard", run: { flushes: 10, swiped: 10 } }],
   four_win: ["four", "end", { won: false, level: "easy" }, { won: true, level: "easy", how: "colour" }],
   four_ten: ["four", "end", { won: true, how: "colour" }, { won: true, how: "ten" }],
   four_colour: ["four", "end", { won: true, how: "ten" }, { won: true, how: "colour" }],
@@ -128,8 +128,18 @@ t("registry: secrets' descriptions never spoil the feat (reviewed word list)", (
 }));
 // The Hard tier trophies (docs/reviews/TROPHY-TIERS.md, O-13): pay on Hard only and fail closed on a missing or unknown
 // tier; the old tile trophies beside them stay ungated, so they still pay on every tier.
-const TIERED = { two_hard: ["two", "move", { top: 11 }], fib_hard: ["fibonacci", "move", { value: 1597 }],
-  thr_hard: ["three", "swipe", { run: { flushes: 10 } }] };
+const TIERED = { two_hard: ["two", "move", { top: 11, honest: 11 }], fib_hard: ["fibonacci", "move", { value: 1597, honest: 1597 }],
+  thr_hard: ["three", "swipe", { run: { flushes: 10, swiped: 10 } }] };
+// TRIAGE6 S11: on Hard the tile trophies count only a tile no Swap or Boost touched (d.honest), and Colour storm only
+// flushes a swipe made (run.swiped), never the top tile or the flush count alone; a missing field never pays
+t("Hard trophies count only honest play: a boosted or swapped top tile, or flushes a power-up lined up, never pay", () => {
+  [["two_hard", "two", "move", { top: 11, honest: 10 }], ["two_hard", "two", "end", { top: 12 }],
+   ["fib_hard", "fibonacci", "move", { value: 1597, honest: 987 }], ["fib_hard", "fibonacci", "end", { value: 2584 }],
+   ["thr_hard", "three", "swipe", { run: { flushes: 12, swiped: 9 } }], ["thr_hard", "three", "end", { run: { flushes: 10 } }]].forEach(([id, g, ev, d]) => {
+    fresh(); const r = T.report(g, ev, Object.assign({ tier: "hard" }, d), { quiet: true });
+    ok(r.indexOf(id) < 0 && !T.has(id), id + " paid for " + JSON.stringify(d));
+  });
+});
 t("tier trophies pay on Hard only: never on Medium, Easy, a missing or an unknown tier", () => Object.keys(TIERED).forEach(id => {
   const [g, ev, d] = TIERED[id];
   [{ tier: "medium" }, { tier: "easy" }, {}, { tier: "HARD" }, { tier: null }, { tier: 3 }].forEach(x => {
@@ -265,7 +275,7 @@ t("sheet: nothing earned says so, shows 0 of N (N = every non-secret trophy) and
 t("sheet: earned first, grouped Everywhere first then O-7 order; goals after; secrets absent until earned, then marked and counted", () => {
   fresh(); T.report("seven", "drop", { waves: 3 }); T.report("two", "move", { top: 7 }); T.report("fibonacci", "move", { value: 89 });
   let h = T.html(), s = sect(h);
-  const heads = [...s.earned.matchAll(/class="tro-game">([^<]+)</g)].map(m => m[1]);
+  const heads = [...s.earned.matchAll(/class="tro-game" data-game="[a-z]+">([^<]+)</g)].map(m => m[1]);
   ok(heads.join() === "Fibonacci,Two,Seven", heads.join());
   ok(h.indexOf('<div class="sec">Earned</div>') < h.indexOf('<div class="sec">Still to find</div>'), "earned before goals");
   ok(!/Nothing yet/.test(h) && h.indexOf(">3 of " + plain + " trophies<") > 0, "3 of " + plain);
@@ -274,7 +284,7 @@ t("sheet: earned first, grouped Everywhere first then O-7 order; goals after; se
   ok(!/locked/.test(s.earned), "earned tiles are not dimmed");
   ok(s.todo.indexOf('data-trophy="two_2048"') > 0 && s.todo.indexOf('data-trophy="sev_three"') < 0, "goals: not yet earned only");
   at(2026, 11, 20, 2); T.report("five", "round", { won: true, burstAt: 5 }); h = T.html(); s = sect(h);
-  const g = [...s.earned.matchAll(/class="tro-game">([^<]+)</g)].map(m => m[1]); ok(g[0] === "Everywhere" && g.indexOf("Five") === 3, g.join());
+  const g = [...s.earned.matchAll(/class="tro-game" data-game="[a-z]+">([^<]+)</g)].map(m => m[1]); ok(g[0] === "Everywhere" && g.indexOf("Five") === 3, g.join());
   ok(/class="tr secret" data-trophy="five_exact"[\s\S]*?Right on five[\s\S]*?Burst at exactly five/.test(s.earned), "earned secret shows its real description");
   ok(/class="tr secret" data-trophy="fam_night"/.test(s.earned) && /class="tr" data-trophy="fam_first"/.test(s.earned));
   const c = T.counts(); ok(c.earned === 7 && c.visible === plain + 2 && h.indexOf(">7 of " + (plain + 2) + " trophies<") > 0, JSON.stringify(c));
@@ -283,7 +293,8 @@ t("glyphs: named paths and numbered squares and discs with the spec's font sizes
   ok(/<path d="M13 3L5 14h6l-1 7 8-11h-6z"\/>/.test(T.glyph("bolt")));
   ok(/<rect x="3.5" y="3.5" width="17" height="17" rx="3.5"\/>[\s\S]*font-size="7.6"[\s\S]*>128</.test(T.glyph("sq:128")));
   ok(/<circle cx="12" cy="12" r="8.5"\/>[\s\S]*font-size="9"[\s\S]*>7</.test(T.glyph("disc:7")));
-  ok(/font-size="6"/.test(T.glyph("sq:4096")) && /font-size="9"/.test(T.glyph("sq:15")));
+  ok(/font-size="5.6"[^>]*textLength="13" lengthAdjust="spacingAndGlyphs"/.test(T.glyph("sq:4096")) && /font-size="9"/.test(T.glyph("sq:15")));
+  ok(!/textLength/.test(T.glyph("sq:384")), "three digits keep their natural width"); // TRIAGE6 S7: four digits held inside the outline
   T.REG.forEach(x => ok(/<(path|rect|circle)/.test(T.glyph(x.glyph)), x.id));
 });
 t("end-card pill: 'Trophy: <name>' with the glyph", () => {

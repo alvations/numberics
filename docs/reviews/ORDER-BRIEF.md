@@ -11,10 +11,10 @@ replace the four briefs.
 
 ## What the player sees
 
-- **Root page** (`/`): Two, playable at once. Beside the board from 960 px, below it on phones: the Today card, then
-  the heading "Ten number games", the line "From the smallest number to the biggest. Free, no ads, saved on this
-  device.", then ten cards in the order above (preview, name, one-line blurb, tags: Playing, vs computer, Continue, the
-  best, or New to you).
+- **Root page** (`/`): the games page (O-9), with no game of its own: the top bar, the Today card, then the heading
+  "Ten number games", the line "From the smallest number to the biggest. Free, no ads, saved on this device.", then ten
+  cards in the order above (preview, name, one-line blurb, tags: vs computer, Continue, the best, or New to you). Two
+  lives at `two/` like every other game.
 - **Games sheet**: the top bar's **Games** button on every page opens it: the Today card, then the same ten cards in the
   same order.
 - **Game pages**: the text row at the foot of each page, same order (each page moves to the cards in its D package).
@@ -34,7 +34,7 @@ replace the four briefs.
    computer" tag carry the distinction, or did you want those four together? Would you have found "a game against the
    computer" quickly if you had wanted one?
 4. **Anything else about the order** a player noticed unprompted (for example: "I expected Sudoku first", "Two is
-   where I already am, why is it second").
+   the classic, why is it second").
 
 ## Who answers what
 

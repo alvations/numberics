@@ -262,14 +262,17 @@ t("save: an old save (no tier) loads as Hard, a first visit starts on Medium, th
 });
 t("switching: a different tier starts a new game in it; mid-run it asks Sure? first (as Two)", () => {
   ok(/if \(state\.moves > 0 && !state\.over && tierArm !== t\) \{/.test(game) && /b\.textContent = "Sure\?"/.test(game), "Sure? mid-run");
-  ok(/startNew\(t\); K\.toast\(TIER_NAME\[t\] \+ ": new game"\);/.test(game), "new game in the tier");
-  ok(/"Tap " \+ TIER_NAME\[tierArm\] \+ " again: this ends the run\."/.test(game), "the hint line says why");
+  ok(/var quit = startNew\(t\); note = LEVEL\[t\]; chrome\(\); K\.toast\(TIER_NAME\[t\] \+ ": new game"\); finish\(quit\);/.test(game), "new game in the tier, its line, the old run finished");
+  // TRIAGE6 S8, S9: the hint names the "Sure?" button and the level; after a key press it says Press, never Tap
+  ok(/: tierArm && !state\.over \? armLine\(tierArm, tierKeys\)/.test(game) && /tierKeys = !\(e && e\.detail\)/.test(game), "the hint line says why");
 });
 t("copy: the How to play text and the tray say how each tier earns; rewards read \"+1 Name\"", () => {
   const how = page.replace(/\s+/g, " ");
-  ok(/On Medium, a join that makes a tile as big as your top tile, from 18 up, earns one too; on Easy, a join that makes at least half your top tile, from 9 up\. Hard pays flushes only\./.test(how), "how-to");
-  ok(/hard: "Earn one with every Flush\."/.test(game) && /medium: "Earn one with every Flush, or a join as big as your top tile \(18 up\)\."/.test(game) &&
-     /easy: "Earn one with every Flush, or a join half your top tile or more \(9 up\)\."/.test(game), "tray earn line");
+  // TRIAGE6 S12: "your biggest tile this game", what the levels change; S1: the tray line is one short line
+  ok(/On Medium, a join that makes a tile as big as your biggest tile this game, from 18 up, earns one too; on Easy, a join that makes at least half your biggest tile this game, from 9 up\. Hard pays flushes only\. The level changes only this\./.test(how), "how-to");
+  ok(/var EARN_SHORT = \{ hard: "earned by a rainbow flush\.", medium: "earned by a flush or a big join\.", easy: "earned by a flush or a big join\." \};/.test(game), "tray earn line");
+  ok(/medium: "a flush or a join as big as your biggest tile this game, 18 or more, earns a power-up"/.test(game) &&
+     /easy: "a flush or a join at least half your biggest tile this game, 9 or more, earns a power-up"/.test(game), "the third step's earn line");
   ok(/" \+1 " \+ NAME\[j\.power\]/.test(game) && /" \+1 " \+ NAME\[f\.power\]/.test(game) && /"Made " \+ K\.fmt\(top\)/.test(game), "+1 Name, Made N");
   [page, game, fs.readFileSync(path.join(root, "tools", "sim-three.js"), "utf8"), fs.readFileSync(__filename, "utf8")].forEach(s => {
     ok(!/\u2014/.test(s), "no em-dash"); ok(/SPDX-License-Identifier: Apache-2\.0/.test(s), "SPDX");

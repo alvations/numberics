@@ -7,7 +7,7 @@
 .heaps{ flex:1; container-type:inline-size; padding:0 var(--gap); display:flex; flex-direction:column; justify-content:center; gap:var(--gap); }
 .hrow{ display:flex; justify-content:center; gap:var(--gap); }
 /* a heap is an Endless tile: the number plus up to nine pips; sizes come from the 3x3 slot it sits in */
-.heap{ --u:calc(100cqw + var(--gap) - 40px); position:relative; width:calc((100cqw - 2*var(--gap))/3); height:calc((var(--u) - 2*var(--gap))/3);
+.heap{ --u:min(calc(100cqw + var(--gap) - 40px), var(--ucap, 9999px)); position:relative; width:calc((100cqw - 2*var(--gap))/3); height:calc((var(--u) - 2*var(--gap))/3);
   flex-direction:column; gap:4%; border:0; padding:0; font:inherit; font-weight:800; cursor:pointer;
   transition:opacity var(--m-fade); -webkit-tap-highlight-color:transparent; } /* a fade, not motion: it stays under Less motion (round 4) */
 .heap.gone{ background:var(--cell); cursor:default; }
@@ -48,6 +48,13 @@
 .bar #take:disabled{ background:var(--panel); color:var(--mute); border-color:var(--line); opacity:.6; }
 /* R16 pills (You, Computer, Record) plus Best: they wrap at 320px rather than scroll sideways */
 .stats{ flex-wrap:wrap; }
+/* TRIAGE6 S4 (craft #4): on a phone the four pills share one row at every text size, as Four's do (round 4), so "Most
+   tiles" never drops alone to a second row and pushes the board down; a label that does not fit wraps in its pill */
+@media (max-width:520px) and (min-width:341px){
+  .stats{ flex-wrap:nowrap; gap:6px; }
+  #app header .stats > .stat{ min-width:min-content; padding-left:6px; padding-right:6px; }
+  .stat > span{ letter-spacing:.03em; line-height:1.1; }
+}
 /* the take line wraps to two lines rather than cut to "Take 3 from the..." (round 4, Larger text) */
 .amount{ flex:1; min-width:0; text-align:center; color:var(--mute); font-size:.9rem; line-height:1.15; overflow-wrap:anywhere; }
 .amount b{ color:var(--ink); }
@@ -79,7 +86,11 @@ section.more h2{ margin:0 0 10px; font-size:var(--fs-lg); }
   :root[data-text="large"] .board{ min-height:0; }
   :root[data-text="large"] .board:has(> .over:not([hidden])){ min-height:15.5rem; }
 }
-/* R6 fit: Nine keeps its hint band (a move, a tray explanation or a warning never moves the board, craft #11) over the
-   family's one-line lane; the always-there turn line itself is one line */
-#app > #hint{ min-height:2.7em; line-height:1.35; }
-@media (max-width:359px){ #app > #hint{ min-height:4.05em; } }
+/* TRIAGE6 S1 (craft #8): on phones and short screens Nine's hint band is the family's one line (shared/theme.css R6 fit):
+   every line it shows fits one line there (shared/power.js fit), so the two-line band it kept is no longer needed */
+/* TRIAGE6 S1, S4: on a phone the stat row always has its own row under the title, so a value that grows or shrinks
+   (a held disc for "none", a record) never moves the header between one row and two, and the board with it */
+@media (max-width:520px){ header > .stats{ flex-basis:100%; } }
+/* TRIAGE6 S14 (cold #7): on a phone with Larger text the card's two buttons share one row, as they do at normal size,
+   so its trophy chips have the room to show whole */
+@media (max-width:420px){ :root[data-text="large"] #over > .row{ flex-wrap:nowrap; } :root[data-text="large"] #over > .row .btn{ padding-left:12px; padding-right:12px; } }

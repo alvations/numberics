@@ -319,15 +319,19 @@ t("save: an old save (no tier) loads as Hard, a first visit starts on Medium, th
 });
 t("switching: a different tier starts a new game in it; mid-run it asks Sure? first (Five's pattern)", () => {
   ok(/if \(state\.moves > 0 && !state\.over && tierArm !== t\) \{/.test(game) && /b\.textContent = "Sure\?"/.test(game), "Sure? mid-run");
-  ok(/startNew\(t\); toast\(TIER_NAME\[t\] \+ ": new game"\);/.test(game), "new game in the tier");
-  ok(/"Tap " \+ TIER_NAME\[tierArm\] \+ " again: this ends the run\."/.test(game), "the hint line says why");
+  ok(/var quit = startNew\(t\); note = LEVEL\[t\]; render\(\); toast\(TIER_NAME\[t\] \+ ": new game"\); finish\(quit\);/.test(game), "new game in the tier, its line, the old run finished");
+  // TRIAGE6 S8, S9: the hint names the "Sure?" button and the level; after a key press it says Press, never Tap
+  ok(/: tierArm \? armLine\(tierArm, tierKeys\)/.test(game) && /tierKeys = !\(e && e\.detail\)/.test(game), "the hint line says why");
+  ok(/"Press again to play " \+ TIER_NAME\[t\] \+ "\. This ends the run\." : "Tap Sure\? to play " \+ TIER_NAME\[t\] \+ "\. This ends the run\."/.test(game), "Sure? copy");
 });
 t("copy: the How to play row, the tray and the third step say how each tier earns, from 32 up", () => {
   const how = page.replace(/\s+/g, " ");
-  ok(/on Hard, each new highest tile earns one; on Medium, each join that makes a tile as big as your biggest; on Easy, each join that makes a tile at least half your biggest\./.test(how), "how-to row");
-  ok(/hard: "Each new highest tile from 32 up earns a random power-up\."/.test(game) && /medium: "Each join that makes a tile as big as your biggest, from 32 up/.test(game) &&
-     /easy: "Each join that makes a tile at least half your biggest, from 32 up/.test(game), "tray earn line");
-  ok(/STEPS\[2\]\.text = STEP3\[N\.tierOf\(state\)\]/.test(game), "step three follows the tier");
+  // TRIAGE6 S12: "your biggest" is "your biggest tile this game"; the step says what the levels do; S1: the tray line is short
+  ok(/on Hard, each new highest tile earns one; on Medium, each join that makes a tile as big as your biggest tile this game; on Easy, each join that makes a tile at least half your biggest tile this game\. The level changes only this\./.test(how), "how-to row");
+  ok(/hard: "Each new highest tile from 32 up earns a random power-up\."/.test(game) && /medium: "Each join that makes a tile as big as your biggest tile this game, from 32 up/.test(game) &&
+     /easy: "Each join that makes a tile at least half your biggest tile this game, from 32 up/.test(game), "earn lines");
+  ok(/var EARN_SHORT = \{ hard: "earned by a new top tile from 32\.", medium: "earned by big joins, from 32 up\.", easy: "earned by big joins, from 32 up\." \};/.test(game), "tray earn line");
+  ok(/STEPS\[2\]\.text = STEP3\[N\.tierOf\(state\)\] \+ LEVELS;/.test(game) && /Easy, Medium and Hard change only how often\./.test(game), "step three follows the tier and names the levels");
   [page, game, fs.readFileSync(path.join(root, "tools", "sim-two.js"), "utf8"), fs.readFileSync(__filename, "utf8")].forEach(s => {
     ok(!/\u2014/.test(s), "no em-dash"); ok(/SPDX-License-Identifier: Apache-2\.0/.test(s), "SPDX");
   });

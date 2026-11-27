@@ -186,8 +186,8 @@ The save key and everything else below stay as they were. The text below records
 2. The game: header (h1 "Two", sub "Every tile is a power of two. No top tile."), stats, tray, hint, board, New game,
    "How to play" row.
 3. **Beside the board on desktop (>= 960 px), below it on phones**: the **Today card** (3.4) then the **games list** (3.3)
-   under the heading "Ten number games" and the line "From the smallest number to the biggest. Free, no ads, saved on
-   this device." Layout: `.layout{ max-width:1100px; display:grid; gap:28px }`; at `min-width:960px`
+   under the heading "Ten number games" (its line "From the smallest number to the biggest. Free, no ads, saved on
+   this device." was dropped, O-19). Layout: `.layout{ max-width:1100px; display:grid; gap:28px }`; at `min-width:960px`
    `grid-template-columns:480px minmax(0,1fr); gap:48px`.
 4. Footer line: "Your scores and trophies stay on this device. Nothing is sent anywhere."
 
@@ -244,7 +244,7 @@ Glyph paths are in the prototype `two.html` (stroke 1.8, round caps, 22 px).
 
 ### 3.4 Today card (root page, and at the top of the Games sheet)
 Header: "Today · Fri 20 Nov" (local date, `toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short"})`)
-and always the daily streak (TRIAGE4 D4): a flame glyph + "N days" ("1 day"), or "Start a streak today" at 0. Title: "Three dailies, the same for everyone". Three
+and always the daily streak (TRIAGE4 D4): a flame glyph + "N days" ("1 day"), or "Start a streak today" at 0. No title line (owner, 27 Nov, O-18). Three
 52 px chips linking to the Daily of **Seven** (exists), **Six** (exists) and **Sudoku** (new: section 9.10). Each chip
 reads "Daily <Game>" (TRIAGE4 D9, so it never reads as the game card) and shows "Not yet", or "Best <score or time>"
 (the day's best, `NumbericsProgress.daily(id, text, { score, low })`) with a `--good` edge; the Sudoku chip puts the
@@ -666,7 +666,7 @@ Glyphs are composed from these paths; a trophy names one (`glyph:"bolt"`) or a n
 | fib_2584 | The old goal | Make 2584, then keep going. | `value >= 2584` |
 | fib_10946 | Golden ratio | Make 10946. | `value >= 10946` |
 | fib_pure | Unaided | Make a 987 without power-ups. | `value >= 987 && run.used === 0` |
-| fib_hard | Steep spiral | Make 1597 on Hard. | `tier === "hard" && value >= 1597` (O-13) |
+| fib_hard | Steep spiral | Make 1597 on Hard, no Boost or Swap. | `tier === "hard" && honest >= 1597` (O-13, TRIAGE6 S11) |
 | fib_chain | Domino | Three joins in one move. | `merges >= 3` |
 | fib_run (S) | In sequence | Four neighbours in the run. | a full row or column whose four values are consecutive Fibonacci numbers in order (either direction), smallest at least 5 |
 | fib_long (S) | Patient spiral | A very long game. | `moves >= 500` in one run |
@@ -681,7 +681,7 @@ run `{used, stuckUse}`: `stuckUse` = the move count when a power-up was used whi
 | two_8192 | Far beyond | Make 8192. | `top >= 13` |
 | two_pure | No help needed | Make 1024 without power-ups. | `top >= 10 && run.used === 0` |
 | two_score | Big number | Score 20,000 in one game. | `score >= 20000` |
-| two_hard | The old way | Make 2048 on Hard. | `tier === "hard" && top >= 11` (O-13) |
+| two_hard | The old way | Make 2048 on Hard, no Boost or Swap. | `tier === "hard" && honest >= 11` (O-13, TRIAGE6 S11) |
 | two_chain | Chain reaction | Four joins in one move. | `merges >= 4` |
 | two_comeback (S) | Second wind | Got unstuck and kept going. | `run.stuckUse != null && moves - run.stuckUse >= 50` |
 | two_row (S) | Staircase | A row that halves all the way. | a row or column of levels l, l-1, l-2, l-3 in order (either direction) with l-3 >= 3 |
@@ -694,7 +694,7 @@ run `{used, stuckUse}`: `stuckUse` = the move count when a power-up was used whi
 | thr_384 | Big three | Make a 384. | `top >= 384` |
 | thr_five | Rainbow run | Five flushes in one game. | `run.flushes >= 5` |
 | thr_double | Double rainbow | Two flushes from one swipe. | `swipe.flushes >= 2` |
-| thr_hard | Colour storm | Ten flushes in one game on Hard. | `tier === "hard" && run.flushes >= 10` (O-13) |
+| thr_hard | Colour storm | Swipe ten flushes in one game on Hard. | `tier === "hard" && run.flushes >= 10` (O-13) |
 | thr_mono (S) | All grown up | A full board with no 1s or 2s. | all 16 cells filled and every value >= 3 |
 | thr_long (S) | Unhurried | A very long game. | `moves >= 300` |
 

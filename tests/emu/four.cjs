@@ -262,7 +262,7 @@ module.exports = async function ({ browser, url, ck, shot }) {
   ck("marks: elsewhere the hint says what the red ring means", /Red dashed ring/.test(await p.textContent("#hint")) && !(await cls(2, "opens")), await p.textContent("#hint"));
   await forge(p, [[0, 0, 2, 1], [0, 1, 1, 2], [0, 2, 1, 1], [1, 0, 2, 1], [1, 1, 2, 1], [1, 2, 2, 1]], { level: "medium", next: [2, 1] });
   for (let k = 0; k < 7 && await p.evaluate(() => [...document.querySelectorAll(".slot")].indexOf(document.querySelector(".slot.aim")) % 7) !== 3; k++) await p.keyboard.press("ArrowRight");
-  ck("marks: a drop under the computer's hole says 'on top of it'", /on top of it/.test(await p.textContent("#hint")) && await cls(3, "risky") && await cls(10, "opens"), await p.textContent("#hint"));
+  ck("marks: a drop under the computer's hole says it gives the win on top", /the win on top\./.test(await p.textContent("#hint")) && await cls(3, "risky") && await cls(10, "opens"), await p.textContent("#hint"));
   await forge(p, [[0, 1, 2, 1], [0, 2, 2, 1], [0, 3, 2, 1]], { level: "medium", next: [2, 1] });
   ck("double threat: both holes ringed and the hint says so", await cls(0, "threat") && await cls(4, "threat") && /Two blue rings/.test(await p.textContent("#hint")));
   await shot(p, "double");

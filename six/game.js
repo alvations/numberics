@@ -12,7 +12,7 @@
   var PW = [{ id: "undo", label: "Undo", desc: "Take back the last edit." },
             { id: "hint", label: "Hint", desc: "Reveal one step of a solution." },
             { id: "skip", label: "Skip", desc: "Get a new line in the same tier." },
-            { id: "peek", label: "Peek", desc: "Show the value of one part of a solution." }];
+            { id: "peek", label: "Peek", desc: "Show one value in a solution." }];
   var EARN = "Three lines in a row made without help earn one.";
   var NAME = { hint: "Hint", skip: "Skip", peek: "Peek", undo: "Undo" };
   var SIGN = ["", "√", "!", "√√", "(√)!"];
@@ -164,6 +164,8 @@
   // so the signs stay between the numbers (round 4, cold #25: with five numbers they had dropped under the tiles).
   // Only a board too narrow even for that (five numbers at 320 px) puts the gaps in a row of their own under the seams.
   var MIN = 44, NARROW = 26;
+  // TRIAGE6 S3: on a phone up to 360 px wide a four-number line may use 4 px of each card side (style.css .line.wide)
+  var WIDEN = window.matchMedia ? window.matchMedia("(max-width:360px)") : { matches: false };
   function cols(n, stack) {
     var c = []; for (var k = 0; k < n; k++) { c.push(stack ? "minmax(0,1fr)" : "minmax(0,3fr)"); if (k < n - 1) c.push(stack ? "6px" : "minmax(" + MIN + "px,2fr)"); }
     return c.join(" ");
@@ -177,10 +179,10 @@
     var L = E.line(state), n = L.n.length, cur = state.cur, lits = E.literals(L.n, cur.g) || L.n.map(function (t, i) { return { i: i, j: i }; });
     var startOf = []; lits.forEach(function (l) { for (var k = l.i; k <= l.j; k++) startOf[k] = l.i; });
     var long = L.n.some(function (t) { return t.length > 1; }) && n >= 4;
-    var how = fit(n, room()), stack = how === "stack";
+    var widen = n === 4 && WIDEN.matches, how = fit(n, room() + (widen ? 8 : 0)), stack = how === "stack";
     var width = stack ? n * 52 + (n - 1) * 6 : n * 68 + (n - 1) * 44;
     [lineEl, barsEl].forEach(function (el) { el.style.gridTemplateColumns = cols(n, stack); el.style.maxWidth = width + "px"; });
-    lineEl.className = "line n" + n + (long ? " long" : "") + (stack ? " stack" : how === "narrow" ? " narrow" : "");
+    lineEl.className = "line n" + n + (long ? " long" : "") + (stack ? " stack" : how === "narrow" ? " narrow" : widen ? " wide" : "");
     boardEl.classList.toggle("stacked", stack);
     var gold = E.onTarget(state);
     boardEl.classList.toggle("gold", gold);
@@ -271,11 +273,11 @@
     else if (bracketMode) h = anchor < 0 ? "Tap the first number to group (Esc cancels)." : "Now tap the last number of the group.";
     else if (anchor >= 0) h = "Bracket opened at number " + (anchor + 1) + ". Move and press ) to close.";
     else if (state.peeks.length) h = "Peek: " + state.peeks.map(function (p) { return L.n.slice(p.i, p.j + 1).join(" ") + " make " + p.v; }).join(" · ");
-    else if (val.why === "math") h = "Each step must be a whole number or a fraction.";
-    else if (!state.edits && !state.done && state.idx === 0 && state.round === 1) h = "Tap a gap for + − × ÷, a number for √ or !.";
+    else if (val.why === "math") h = "Each step must be whole or a fraction."; // TRIAGE6 S1: every line fits one line
+    else if (!state.edits && !state.done && state.idx === 0 && state.round === 1) h = "Tap a gap for + − × ÷. A number for √ or !."; // a narrow phone shows the first
     else if (state.over && viewing) h = "Tap the board for the summary.";
     // a sign put on a number by a stray tap: say how it comes off (round 4, cold #27)
-    else if (!state.done && cur.u.some(function (u) { return u; })) h = "Tap a number again to change its sign, or take it off.";
+    else if (!state.done && cur.u.some(function (u) { return u; })) h = "Tap it again to change or clear its sign.";
     else if (!state.done) h = "Make " + L.g + " with the numbers in order."; // the band never sits empty (round 3)
     $("hint").textContent = h;
 

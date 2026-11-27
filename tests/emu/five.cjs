@@ -95,7 +95,7 @@ module.exports = async function ({ browser, url, ck, shot }) {
     ck("S12: the first Undo tap asks and says the cost, nothing taken back yet", s.tiles[2] === 0 && s.power.p.undo === 1 &&
       (await p.textContent("#hint")) === "Tap Undo again: no more rewards this round." &&
       await p.locator("#tray .pw.armed").count() === 1 && await p.locator("#board.targeting").count() === 0, await p.textContent("#hint"));
-    ck("S12: the Undo button's own words say the cost", /^1: Undo\. Take back your turn and the computer's reply\. No rewards for the rest of this round\.$/.test(await p.locator("#tray .pw").nth(0).getAttribute("title")), await p.locator("#tray .pw").nth(0).getAttribute("title"));
+    ck("S12: the Undo button's own words say the cost", /^1: Undo\. Take back your turn and its reply\. No rewards for the rest of this round\.$/.test(await p.locator("#tray .pw").nth(0).getAttribute("title")), await p.locator("#tray .pw").nth(0).getAttribute("title"));
     ck("S12: the Undo ask fits one line at 375px, so the board never moves", await p.evaluate(() => { const h = document.getElementById("hint"); return h.getBoundingClientRect().height < parseFloat(getComputedStyle(h).lineHeight) * 1.5; }));
     await shot(p, "undo-ask");
     await p.click("#tray .pw:nth-child(1)");
@@ -177,8 +177,8 @@ module.exports = async function ({ browser, url, ck, shot }) {
   // R5: an empty tray button explains itself in the hint line
   await forge(p, { tiles: [2, 1, 1, 1], power: { p: { undo: 1, split: 0, shield: 1, nudge: 1 }, c: { undo: 0, split: 0, shield: 0, nudge: 0 } } });
   await p.locator("#tray .pw").nth(1).click({ force: true });
-  ck("R5: empty Split explains what it does and how to earn it", /^Split: Move one point.*Burst a computer tile to earn one\./.test(await p.textContent("#hint")) && await p.locator("#board.targeting").count() === 0, await p.textContent("#hint"));
-  ck("R5: tooltip voice '2: Split. ...'", /^2: Split\. Move one point/.test(await p.locator("#tray .pw").nth(1).getAttribute("title")));
+  ck("R5: empty Split explains what it does and how to earn it", /^Split: Move a point to your other tile\..*Burst a computer tile to earn one\./.test(await p.textContent("#hint")) && await p.locator("#board.targeting").count() === 0, await p.textContent("#hint"));
+  ck("R5: tooltip voice '2: Split. ...'", /^2: Split\. Move a point/.test(await p.locator("#tray .pw").nth(1).getAttribute("title")));
   // R9: Enter on a focused tray button uses that button, not the board
   await p.locator("#tray .pw").nth(3).focus(); await p.keyboard.press("Enter");
   ck("R9: Enter on the focused Nudge button arms Nudge", await p.locator("#board.targeting").count() === 1 && (await st(p)).tiles.join("") === "2111");
@@ -267,7 +267,7 @@ module.exports = async function ({ browser, url, ck, shot }) {
   // R5: a number key on an empty slot explains it, exactly like a tap
   await forge(p, { tiles: [2, 1, 1, 1], power: { p: { undo: 0, split: 0, shield: 0, nudge: 0 }, c: { undo: 0, split: 0, shield: 0, nudge: 0 } } });
   await p.focus("#board"); await p.keyboard.press("3");
-  ck("R5: key 3 on an empty Shield explains it", /^Shield: Your tile cannot be hit.*Burst a computer tile to earn one\./.test(await p.textContent("#hint")), await p.textContent("#hint"));
+  ck("R5: key 3 on an empty Shield explains it", /^Shield: No hits on your tile next turn\..*Burst a computer tile to earn one\./.test(await p.textContent("#hint")), await p.textContent("#hint"));
   await p.keyboard.press("u");
   ck("R5: u on an empty Undo explains it", /^Undo: Take back/.test(await p.textContent("#hint")), await p.textContent("#hint"));
   // the Esc hint shows with a keyboard only

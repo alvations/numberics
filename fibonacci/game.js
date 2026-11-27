@@ -144,7 +144,7 @@
       holding = true; viewing = false; clearTimeout(holdT);
       var gen = state.moves;
       holdT = setTimeout(function () { holdT = null; if (holding && state.over && state.moves === gen) { holding = false; fx.finish(); render(); } }, HOLD);
-      endTro = endTro.concat(trophy("end", { score: state.score, value: N.value(state.top), tier: N.tierOf(state), run: { used: run.used } }));
+      endTro = endTro.concat(trophy("end", endData()));
       persist();
     }
     if (!state.over) { holding = false; viewing = false; clearTimeout(holdT); holdT = null; }
@@ -200,21 +200,35 @@
 
   var PW = { undo: "Undo", smash: "Smash", swap: "Swap", boost: "Boost" };
   // R5: tooltip voice "1: Undo. Take back the last move.", and a tap on an unusable slot explains it.
-  // How each tier earns, one sentence each (the tray and the How to play row say the same; O-14: one short line).
+  // How each tier earns (the How to play sheet's third step and the foot text say it in full). TRIAGE6 S1: every hint
+  // line fits ONE line on every phone of the matrix (Larger text on the iPhone 13 Mini included), so the hint never
+  // moves the board; tests/emu/_tiers.cjs measures them all (window.__fibonacci.hints()).
   var EARNS = {
-    hard: "Earned by each new top tile from 55.",
-    medium: "Earned by a join that makes your top tile or the one below it (55 up).",
-    easy: "Earned by a join that makes your top tile or one of the 3 below it (55 up)."
+    hard: "a new top tile, 55 or more, earns a power-up",
+    medium: "a join that makes your top tile or the number below it, 55 or more, earns a power-up",
+    easy: "a join that makes your top tile or one of the two numbers below it, 34 or more, earns a power-up"
   };
-  function earn() { return EARNS[N.tierOf(state)]; }
+  var EARN_SHORT = { hard: "earned by a new top tile from 55.", medium: "earned by big joins, from 55 up.", easy: "earned by big joins, from 34 up." };
+  var SHORT_WHY = { over: "The game is over.", undo: "Undo: nothing to take back yet." };
+  function why(id) {
+    if (state.over) return SHORT_WHY.over;
+    return id === "undo" && state.power.undo > 0 && !state.prev ? SHORT_WHY.undo : false;
+  }
+  function trayLine(id) { return why(id) || PW[id] + ": " + EARN_SHORT[N.tierOf(state)]; }
+  // S12: what a level does, one line in the hint when it is picked (until the next move)
+  var LEVEL = { easy: "Easy: the most power-ups, same board.", medium: "Medium: more power-ups than Hard.",
+                hard: "Hard: power-ups only for a new top tile." };
+  // S8, S9: the button says "Sure?" while it waits, so the hint names that button and the level, and never says "Tap"
+  // after a key press
+  function armLine(t, keys) { return keys ? "Press again to play " + TIER_NAME[t] + ". This ends the run." : "Tap Sure? to play " + TIER_NAME[t] + ". This ends the run."; }
   var DEFS = [
     { id: "undo", label: "Undo", desc: "Take back the last move." },
     { id: "smash", label: "Smash", desc: "Remove one tile." },
     { id: "swap", label: "Swap", desc: "Exchange two cells." },
     { id: "boost", label: "Boost", desc: "Step a tile up one Fibonacci number (1 becomes 2)." },
   ];
-  var PW_HINT = { smash: "Tap a tile to smash it.", boost: "Tap a tile to step it up (1 to 2).",
-                  swap: "Tap two cells to swap them." };
+  var PW_HINT = { smash: "Tap a tile to smash it.", boost: "Tap a tile to step it up.",
+                  swap: "Tap two cells to swap." };
   // Milestone toasts start at 13 (round 2 craft nit: "New tile 2", "New tile 3" were noise every game).
   var TOAST_FROM = 6;
   var touchOnly = (function () { try { return window.matchMedia("(hover: none) and (pointer: coarse)").matches; } catch (e) { return false; } })();
@@ -239,23 +253,26 @@
   function drawTray() {
     P.tray($("tray"), DEFS, state.power, {
       armed: targeting && targeting.name,
-      earn: earn(),
-      disabled: function (id) {
-        if (state.over) return "The game is over.";
-        return id === "undo" && state.power.undo > 0 && !state.prev ? "Nothing to take back yet." : false;
-      },
+      disabled: why,
       onUse: activate,
-      onInfo: function (id, text) { settle(); targeting = null; note = text; sfx("bad"); render(); },
+      onInfo: function (id) { settle(); targeting = null; note = trayLine(id); sfx("bad"); render(); },
     });
   }
-  var START = "Swipe or use the arrow keys.";
+  var START = "Swipe or use the arrow keys.", STUCK = "Stuck. Use a power-up to keep going.", SUMMARY = "Tap the board for the summary.";
   function renderHint() {
-    $("hint").textContent = targeting ? targetHint() : state.over ? (viewing ? "Tap the board for the summary." : note)
-      : tierArm ? "Tap " + TIER_NAME[tierArm] + " again: this ends the run."
-      : note ? note : !N.canMove(state) ? "Stuck. Use a power-up to keep going."
+    $("hint").textContent = targeting ? targetHint() : state.over ? (viewing ? SUMMARY : note)
+      : tierArm ? armLine(tierArm, tierKeys)
+      : note ? note : !N.canMove(state) ? STUCK
       : !state.moves ? START : ""; // craft #12: a new game says how to start, so the row is never blank on open
   }
   function toast(msg, kind) { K.toast(msg, kind); }
+
+  // TRIAGE6 S11: the value of the biggest tile on the board that no Swap or Boost touched (state.marks: a merge with a
+  // marked tile stays marked), so a Hard trophy counts only a tile honest joins made
+  function honest(s) {
+    var h = 0; s.grid.forEach(function (l, i) { if (l > h && !(s.marks && s.marks[i])) h = l; }); return N.value(h);
+  }
+  function endData() { return { score: state.score, value: N.value(state.top), honest: honest(state), tier: N.tierOf(state), run: { used: run.used } }; }
 
   // ---- the score float: "+N" rises 6 px into the Score box's label row and fades over 640 ms (opacity only under reduced
   // motion); it never leaves the box (TRIAGE5 S20) ----
@@ -329,7 +346,7 @@
     if (paid) fx.sound(after + 140, function () { sfx("power"); });
     if (state.over) fx.sound(after, function () { sfx("lose"); buzz("lose"); });
     // the move's trophy check runs at the pop, so its toast and chime land with what it names (8.4)
-    var data = { value: N.value(state.top), merges: r.merges.length, grid: state.grid.map(N.value), moves: state.moves, tier: N.tierOf(state), run: { used: run.used } };
+    var data = { value: N.value(state.top), honest: honest(state), merges: r.merges.length, grid: state.grid.map(N.value), moves: state.moves, tier: N.tierOf(state), run: { used: run.used } };
     var ended = state.over;
     fx.at(after, function () {
       var got = trophy("move", data);
@@ -356,9 +373,8 @@
   }
   // A key (1 to 4, U) on a slot that cannot act explains it, like a tap does (R5).
   function explain(name) {
-    var d = DEFS[N.POWERS.indexOf(name)];
     sfx("bad");
-    note = P.info(d, state.power, state.power[name] ? "Nothing to take back yet." : false, { earn: earn() }); return render();
+    note = trayLine(name); return render();
   }
   // Keyboard targeting starts on the highest tile (the usual target).
   function startCursor() {
@@ -444,35 +460,42 @@
   boardEl.addEventListener("touchmove", function (e) { if (e.cancelable) e.preventDefault(); }, { passive: false });
 
   // ---- new game: two-step instead of a blocking confirm() dialog ----
+  // TRIAGE6 S13: an endless run has no end of its own until the board locks, so New game (or a level) that replaces a run
+  // with moves finishes it: the "end" event, so "Finish a game" is reachable. Returns that report for after the toast.
   function startNew(t) {
     settle(); targeting = null; note = ""; disarmTiers();
+    var quit = state.moves > 0 && !state.over ? endData() : null;
     best.score = Math.max(best.score, state.score);
     if (t) tier = t;
     best = bests[tier]; runBest = best.score;
     state = N.newGame(K.freshSeed(), 4, tier); run = { used: 0 }; endTro = [];
     persist(); board({}, true); render(); duck(false);
+    return quit;
   }
+  function finish(quit) { if (quit) trophy("end", quit); }
   // ---- difficulty (the family's #diff row, as Two): a different tier starts a new game in it; while a run is going
   // the button first says "Sure?" for 3 s and the hint line says why (R10). The choice is saved. ----
-  var tierArm = null, tierT = null;
+  var tierArm = null, tierT = null, tierKeys = false;
   function disarmTiers() {
     clearTimeout(tierT); tierT = null; tierArm = null;
     Array.prototype.forEach.call($("diff").children, function (x) { x.textContent = TIER_NAME[x.getAttribute("data-diff")]; });
   }
   Array.prototype.forEach.call($("diff").children, function (b) {
     var t = b.getAttribute("data-diff");
-    b.addEventListener("click", function () {
+    b.addEventListener("click", function (e) {
       sfx("tick");
       if (t === N.tierOf(state)) return;
       if (state.moves > 0 && !state.over && tierArm !== t) {
-        disarmTiers(); K.clearToast(); tierArm = t; b.textContent = "Sure?"; render();
+        // a keyboard click (Enter or Space) has no pointer detail: its hint says "Press", never "Tap" (S8). The hint
+        // shows the confirm and, when it lapses, whatever it said before (note and state are untouched: S9)
+        disarmTiers(); K.clearToast(); tierArm = t; tierKeys = !(e && e.detail); b.textContent = "Sure?"; render();
         tierT = setTimeout(function () { disarmTiers(); render(); }, 3000); return;
       }
-      startNew(t); toast(TIER_NAME[t] + ": new game");
+      var quit = startNew(t); note = LEVEL[t]; render(); toast(TIER_NAME[t] + ": new game"); finish(quit);
     });
   });
-  K.twoStep($("new"), function () { return state.moves > 0 && !state.over; }, function () { startNew(); });
-  $("again").addEventListener("click", function () { startNew(); });
+  K.twoStep($("new"), function () { return state.moves > 0 && !state.over; }, function () { finish(startNew()); });
+  $("again").addEventListener("click", function () { finish(startNew()); });
   $("over-view").addEventListener("click", function () { view(true); });
 
   // ---- how to play (REDESIGN.md 1.3, 9.2): three steps, each a small drawn picture and one sentence ----
@@ -489,13 +512,20 @@
     { picture: '<div class="eq">' + mt(2) + '<span class="op">+</span>' + mt(3) + '<span class="op">=</span>' + mt(4) + "</div>",
       text: "Neighbours in the run join: 1 and 1, 1 and 2, 2 and 3, 3 and 5." },
     { picture: '<div class="eq">' + mt(3) + '<span class="op">+</span>' + mt(3) + '<span class="op no">no</span></div>',
-      text: "Equal tiles do not join, except 1 and 1." }
+      text: "" } // set from the level when the sheet opens (stepThree)
   ];
+  // S12 (cold #2): the third step also says how power-ups are earned on the level in play, and what the levels do
+  var LV = { easy: "On Easy, ", medium: "On Medium, ", hard: "On Hard, " };
+  function stepThree() {
+    STEPS[2].text = "Equal tiles do not join, except 1 and 1. " + LV[N.tierOf(state)] + EARNS[N.tierOf(state)] +
+      ". Easy, Medium and Hard change only how often.";
+  }
+  stepThree();
   var how = null;
-  function howto() { if (how) how.open(); }
+  function howto() { stepThree(); if (how) how.open(); }
   // the shared sheet (shared/howto.js, TRIAGE4 D8): it opens by itself once, never with a saved game; ui.js loads last
   window.addEventListener("DOMContentLoaded", function () {
-    var U = window.NumbericsUI; if (U && U.howto) how = U.howto(ID, { title: "Fibonacci", steps: STEPS, saved: !fresh });
+    var U = window.NumbericsUI; if (U && U.howto) how = U.howto(ID, { title: "Fibonacci", steps: STEPS, saved: !fresh, onOpen: stepThree });
   });
 
   board({}, true);
@@ -520,5 +550,23 @@
     get run() { return run; }, get endTro() { return endTro; }, get ids() { return ids.slice(); },
     layer: layer, howto: howto,
     get viewing() { return viewing; }, get holding() { return holding; }, showCard: function () { view(false); },
-    get tier() { return tier; }, get best() { return best; } };
+    get tier() { return tier; }, get best() { return best; }, hints: hints };
+  // every line the hint can show (TRIAGE6 S1, measured by tests/emu/_tiers.cjs): phone = with touch, desk = with a mouse
+  // or keys (the keyboard lines show only once a key aims)
+  function hints() {
+    var phone = [START, STUCK, SUMMARY], desk = [];
+    N.TIERS.forEach(function (t) {
+      phone.push(armLine(t, false), armLine(t, true), LEVEL[t]);
+      N.POWERS.forEach(function (id) { phone.push(PW[id] + ": " + EARN_SHORT[t]); });
+    });
+    Object.keys(SHORT_WHY).forEach(function (k) { phone.push(SHORT_WHY[k]); });
+    var keep = targeting, tch = touchOnly;
+    ["smash", "boost", "swap", "swap2"].forEach(function (n) {
+      targeting = { name: n === "swap2" ? "swap" : n, picks: n === "swap2" ? [0] : [], kbd: false };
+      touchOnly = true; phone.push(targetHint()); touchOnly = false; desk.push(targetHint());
+      targeting.kbd = true; desk.push(targetHint());
+    });
+    targeting = keep; touchOnly = tch;
+    return { phone: phone, desk: desk };
+  }
 })();

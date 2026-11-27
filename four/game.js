@@ -10,15 +10,16 @@
   var THINK = 380, OVER_DELAY = 1500; // the winning line stays in view before the result card
   var EARN = "Earn charges by blocking a line of three or setting up a ten.";
   var DEFS = [
-    { id: "undo", label: "Undo", desc: "Take back your last disc and the computer's reply." },
-    { id: "pop", label: "Pop", desc: "Remove any disc; the discs above it drop." },
-    { id: "hold", label: "Hold", desc: "Put your next disc aside, or swap it back." },
+    { id: "undo", label: "Undo", desc: "Take back your disc and its reply." },
+    { id: "pop", label: "Pop", desc: "Remove any disc. The discs above it drop." },
+    { id: "hold", label: "Hold", desc: "Put your next disc aside. Hold again to swap it back." },
     { id: "tune", label: "Tune", desc: "Choose your next disc's number." },
   ];
   var RULE = "Four in a row, or four that make ten."; // one line on every phone (O-14); How to play has the rest
   // round 3 (cold blocker, critic #1): what a drop would open, said in the hint line for the aimed column
-  var MARK = { above: "Dropping here lets the computer win on top of it.", any: "Dropping here lets the computer win.",
-               some: "Red dashed ring: dropping there lets the computer win.", two: "Two blue rings: the computer can win in two places." };
+  // TRIAGE6 S1 (craft #1, critic S-1): every line fits one line on the narrowest phone with Larger text (Pixel 4)
+  var MARK = { above: "Dropping here gives it the win on top.", any: "Dropping here lets the computer win.",
+               some: "Red dashed ring: a drop there lets it win.", two: "Two blue rings: you can block only one." };
   var SHOW_THREATS = { easy: true, medium: true, hard: false }; // round 2 (cold #5): Hard keeps its ambushes
   var NAMES = { undo: "Undo", pop: "Pop", hold: "Hold", tune: "Tune" };
   var LEVEL_NAMES = { easy: "Easy", medium: "Medium", hard: "Hard" };
@@ -246,7 +247,7 @@
     if (!SHOW_THREATS[state.level]) { h.textContent = RULE; return; }
     var marks = warn(), m = marks[cursor], reach = ringsInReach();
     h.textContent = m ? (m.above ? MARK.above : MARK.any) : reach >= 2 ? MARK.two
-      : F.threats(state).length ? "Blue ring: the computer's next disc would win there."
+      : F.threats(state).length ? "Blue ring: the computer wins there next."
       : Object.keys(marks).length ? MARK.some : RULE;
   }
 

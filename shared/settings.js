@@ -234,19 +234,25 @@
   function hasVibrate() { try { return !!(w.navigator && typeof w.navigator.vibrate === "function"); } catch (e) { return false; } }
   function sw(field, name, sub, on) {
     if (on === false) return ""; // no row at all (a [hidden] .set would still show: .set sets display)
-    return '<div class="set"><div class="lbl"><b>' + name + "</b>" + (sub ? "<small>" + sub + "</small>" : "") +
-      '</div><button class="sw" role="switch" aria-checked="false" type="button" aria-label="' + name + '" data-sw="' + field + '"></button></div>';
+    return '<div class="set" data-row="' + field + '" style="cursor:pointer"><div class="lbl"><b>' + name + "</b>" + (sub ? "<small>" + sub + "</small>" : "") +
+      // a 44 px button holding the 52 x 32 track (TRIAGE6 S3)
+      '</div><button role="switch" aria-checked="false" type="button" aria-label="' + name + '" data-sw="' + field + '" style="' + SW_HIT + '">' +
+      '<span class="sw" aria-checked="false" aria-hidden="true" style="display:block"></span></button></div>';
   }
+  var SW_HIT = "width:52px;height:44px;flex:none;padding:0;border:0;background:none;border-radius:16px;cursor:pointer;display:grid;place-items:center";
   function seg(field, name, opts) {
     return '<div class="set"><div class="lbl"><b>' + name + '</b></div><div class="seg3" role="group" aria-label="' + name + '">' +
-      opts.map(function (o) { return '<button type="button" aria-pressed="false" data-seg="' + field + '" data-v="' + o[0] + '">' + o[1] + "</button>"; }).join("") +
+      opts.map(function (o) { return '<button type="button" aria-pressed="false" data-seg="' + field + '" data-v="' + o[0] + '" style="min-height:44px">' + o[1] + "</button>"; }).join("") +
       "</div></div>";
   }
   var SWITCH = { sound: [true, false], music: [true, false], haptics: [true, false], text: ["large", "normal"], contrast: ["high", "normal"] };
   function range(attr, name) {
-    return '<div class="set"><div class="lbl" style="flex:1"><b>' + name + '</b><input class="vol" type="range" min="0" max="100" step="5" aria-label="' + name + '" ' + attr + "></div></div>";
+    // a 44 px slider (TRIAGE6 S3)
+    return '<div class="set"><div class="lbl" style="flex:1"><b>' + name + '</b><input class="vol" type="range" min="0" max="100" step="5" aria-label="' + name + '" ' + attr +
+      ' style="display:block;height:44px;margin:-4px 0 -8px"></div></div>';
   }
-  var AUTO = ["auto", "Auto (per\u00a0game)", "Each game picks its own."];
+  // the button says "Auto", one line (TRIAGE6 S3)
+  var AUTO = ["auto", "Auto (per\u00a0game)", "Each game picks its own."], AUTO_BTN = "Auto";
   function build(el) {
     el.innerHTML =
       '<div class="sec">Sound and feel</div>' +
@@ -256,11 +262,12 @@
       '<div class="set" data-mstyle style="flex-direction:column;align-items:stretch"><div class="lbl"><b>Music style</b></div>' +
       '<div class="seg3" role="group" aria-label="Music style" style="grid-auto-flow:row;grid-template-columns:repeat(4,1fr)">' +
       [AUTO].concat(STY).map(function (o) {
-        return '<button type="button" aria-pressed="false" data-seg="musicStyle" data-v="' + o[0] + '" title="' + o[2] + '" style="padding:0 4px">' + o[1] + "</button>";
+        return '<button type="button" aria-pressed="false" data-seg="musicStyle" data-v="' + o[0] + '" title="' + o[2] + '" style="padding:0 4px;min-height:44px">' + (o === AUTO ? AUTO_BTN : o[1]) + "</button>";
       }).join("") + "</div>" +
       // the chosen style's one line, readable on touch (the title above is hover only), and what plays now (TRIAGE5 S4)
       '<small data-mdesc style="display:block;margin-top:6px;color:var(--mute);font-size:var(--fs-sm)"></small>' +
-      '<small data-mnow role="status" aria-live="polite" style="display:block;margin-top:2px;color:var(--ink);font-size:var(--fs-sm);font-weight:650"></small></div>' +
+      // room kept while empty: the rows below never jump when the music starts (TRIAGE6 S18)
+      '<small data-mnow role="status" aria-live="polite" style="display:block;min-height:1.45em;margin-top:2px;color:var(--ink);font-size:var(--fs-sm);font-weight:650"></small></div>' +
       sw("haptics", "Vibration", "On phones that support it", hasVibrate()) +
       '<div class="sec">Seeing</div>' +
       seg("motion", "Motion", [["auto", "Device"], ["reduced", "Less"], ["full", "Full"]]) +
@@ -277,6 +284,13 @@
       b.addEventListener("click", function () {
         var f = b.getAttribute("data-sw"), p = {}, on = b.getAttribute("aria-checked") !== "true";
         p[f] = SWITCH[f][on ? 0 : 1]; set(p); tick();
+      });
+    });
+    // a tap on a switch's row (its words too) toggles it (TRIAGE6 S3)
+    Array.prototype.forEach.call(el.querySelectorAll("[data-row]"), function (row) {
+      row.addEventListener("click", function (e) {
+        var b = row.querySelector("[data-sw]"); if (!b || e.target === b || b.contains(e.target)) return;
+        b.click();
       });
     });
     Array.prototype.forEach.call(el.querySelectorAll("[data-seg]"), function (b) {
@@ -313,7 +327,8 @@
     if (!X || !X.isConnected) { X = null; return; }
     var s = current();
     Array.prototype.forEach.call(X.querySelectorAll("[data-sw]"), function (b) {
-      var f = b.getAttribute("data-sw"); b.setAttribute("aria-checked", String(s[f] === SWITCH[f][0]));
+      var f = b.getAttribute("data-sw"), on = String(s[f] === SWITCH[f][0]), t = b.querySelector(".sw");
+      b.setAttribute("aria-checked", on); if (t) t.setAttribute("aria-checked", on);
     });
     Array.prototype.forEach.call(X.querySelectorAll("[data-seg]"), function (b) {
       b.setAttribute("aria-pressed", String(s[b.getAttribute("data-seg")] === b.getAttribute("data-v")));
@@ -337,7 +352,7 @@
     var g = null; try { g = w.document.querySelector("#games[data-current]"); } catch (e) { g = null; }
     if (s.music && st && st.playing && st.style) txt = "Now playing: " + (STY.filter(function (x) { return x[0] === st.style; })[0] || [0, st.style])[1];
     else if (s.music && !g) txt = "Music plays in the games, not on this page.";
-    el.textContent = txt; el.hidden = !txt;
+    el.textContent = txt; el.style.visibility = txt ? "" : "hidden";
   }
   function open() {
     if (!w.NumbericsUI || !w.NumbericsUI.sheet) return null;

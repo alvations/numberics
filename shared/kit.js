@@ -80,28 +80,35 @@
     el.textContent = msg; el.classList.toggle("bad", kind === "bad"); el.classList.toggle("info", kind === "info"); el.classList.toggle("trophy", kind === "trophy");
     place(el); el.classList.add("on");
     clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove("on"); }, 2200);
-    shownAt = Date.now(); watchOverlay(el); watchHint(el);
+    watchOverlay(el);
   }
-  // sit just above the board, over the hint line while it is empty; never over the hint's text (TRIAGE5 S1)
+  // one family place (TRIAGE6 S6): over the top bar, clear of every #app row; scrolled, the top or foot of the screen
   function place(el) {
     try {
-      var b = document.querySelector("#board, .board"), r = b && b.getBoundingClientRect();
-      if (r && r.height) {
-        var h = el.offsetHeight || 34, hint = document.getElementById("hint"), hr = hint && hint.getBoundingClientRect();
-        var lane = hr && hr.height && hr.bottom <= r.top + 2, txt = hintText(hint);
-        var top = lane && !txt ? hr.top + hr.height / 2 - h / 2 : lane ? r.top + 8 : r.top - h - 6;
-        if (top < 12) top = r.top + 8;
-        var tries = [top, r.top + 8, hr ? hr.bottom + 6 : top, hr ? hr.top - h - 6 : top], i, t = null;
-        for (i = 0; i < tries.length; i++) {
-          var c = Math.max(12, Math.min(window.innerHeight - h - 12, tries[i]));
-          if (!txt || !hr || c + h <= hr.top || c >= hr.bottom) { t = c; break; }
-        }
-        el.style.top = (t == null ? Math.max(12, Math.min(window.innerHeight - h - 12, top)) : t) + "px";
+      var h = el.offsetHeight || 34, w = el.offsetWidth || 0, vh = window.innerHeight, vw = window.innerWidth;
+      var tb = document.getElementById("topbar"), r = tb && tb.getBoundingClientRect(), tries = [];
+      if (r && r.height) tries.push(r.top + r.height / 2 - h / 2);
+      tries.push(12, vh - h - 12);
+      var keep = guarded(el), x0 = (vw - w) / 2, x1 = x0 + w, t = null, n, i;
+      var clear = function (y, only) {
+        return keep.every(function (k) { return (only && !k.play) || y >= k.bottom || y + h <= k.top || x0 >= k.right || x1 <= k.left; });
+      };
+      for (n = 0; n < 2 && t === null; n++) for (i = n; i < tries.length; i++) {
+        var y = Math.max(4, Math.min(vh - h - 4, tries[i])); if (clear(y, n)) { t = y; break; }
       }
+      el.style.top = Math.round(t === null ? Math.max(4, tries[0]) : t) + "px";
     } catch (e) { /* keep the CSS position */ }
   }
-  // the hint line shows text (a visible #hint with anything but blanks)
-  function hintText(hint) { return !!(hint && hint.offsetParent !== null && /\S/.test(hint.textContent || "")); }
+  // #app's visible rows; play = the board or the hint
+  function guarded(el) {
+    var out = [], app = document.getElementById("app"), kids = app ? app.children : [], i;
+    for (i = 0; i < kids.length; i++) {
+      var k = kids[i]; if (k === el || k.offsetParent === null) continue;
+      var b = k.getBoundingClientRect(); if (!b.height || b.bottom <= 0 || b.top >= window.innerHeight) continue;
+      out.push({ top: b.top, bottom: b.bottom, left: b.left, right: b.right, play: k.id === "hint" || k.matches("#board, .board") || !!k.querySelector("#board, .board") });
+    }
+    return out;
+  }
   // a sheet (Games, Trophies, Settings, How to play) is open: no toast shows over it (TRIAGE5 S1, craft #14)
   function sheetUp() {
     try { if (window.NumbericsUI && typeof window.NumbericsUI.open === "function") return !!window.NumbericsUI.open(); } catch (e) { /* no ui */ }
@@ -120,22 +127,6 @@
       if (!el.classList.contains("on")) { clearInterval(watchT); return; }
       if (overlayUp() || sheetUp()) { el.classList.remove("on"); clearInterval(watchT); }
     }, 60);
-  }
-  // the status line always wins: a change of the hint text clears a toast over it (round 3 craft #1)
-  var hintObs = null, shownAt = 0;
-  function watchHint(el) {
-    if (hintObs || typeof MutationObserver === "undefined") return;
-    var hint = document.getElementById("hint"); if (!hint) return;
-    var last = hint.textContent;
-    hintObs = new MutationObserver(function () {
-      var now = hint.textContent; if (now === last) return; last = now;
-      // the same tick: move off the new text; a later change: hide it, only when it sits on the line
-      if (!el.classList.contains("on")) return;
-      if (Date.now() - shownAt <= 150) { place(el); return; } // the same tick: move off the new text
-      var a = el.getBoundingClientRect(), b = hint.getBoundingClientRect();
-      if (!(a.bottom <= b.top || a.top >= b.bottom) && hintText(hint)) el.classList.remove("on");
-    });
-    hintObs.observe(hint, { childList: true, characterData: true, subtree: true });
   }
   function clearToast(el) { el = el || document.getElementById("toast"); if (el) el.classList.remove("on"); }
   // Two-step destructive button ("New game" -> "Sure? ..."), no blocking confirm() dialog.

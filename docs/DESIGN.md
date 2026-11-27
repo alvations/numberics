@@ -146,11 +146,38 @@ The owner: "the same tier earn rate and difficulty level" as Two. The mechanism 
 per tier, floor 55 on every tier, Hard = the old rule, every anti-farm rule the core's); only the reach differs, set by
 the rule set (`RULES.reach` in `fibonacci/engine.js`, read by `make()` in `two/engine.js`).
 
-| Tier | Reach | Rule (the tray words) |
-|---|---|---|
-| Hard | -1 | each new top tile from 55 (the old rule: replay hashes pinned from the engine before O-12) |
-| Medium | 1 | each join that makes your top tile or the one below it (55 up) |
-| Easy | 3 | each join that makes your top tile or one of the 3 below it (55 up) |
+| Tier | Reach | Floor | Rule (How to play's words) |
+|---|---|---|---|
+| Hard | -1 | 55 | a new top tile, 55 or more (the old rule: replay hashes pinned from the engine before O-12) |
+| Medium | 1 | 55 | a join that makes your top tile or the number below it, 55 or more |
+| Easy | 2 | 34 | a join that makes your top tile or one of the two numbers below it, 34 or more (TRIAGE6 S10) |
+
+- TRIAGE6 S10 (REVIEW_GAMEPLAY6.md finding 1): with the 55 floor on every tier, the floor bound every tier in the
+  opening (before the top tile passes 233 the only join that makes 55 or more is almost always the new top tile, which
+  Hard pays too), so the three tiers paid the same for the first 100 to 150 moves: a casual player, whose runs end
+  under 300 moves, felt no tier. Easy now has its own floor, 34 (`RULES.floor`, read by the core's `payFrom`; Hard
+  never reads a floor), with reach 2 (reach 3 with floor 34 overshot: 3.48 / 2.94 rewards per 100 moves, random /
+  corner, against Medium's 1.52 / 1.20). Measured, the same seeds on each tier, no power-up use (the first 100 moves with the
+  review's own measure, the sim's random and corner bots on 300 seeds; `node tools/sim-fibonacci.js 150 3000` for the
+  rest, and `node tools/sim-fibonacci.js 150 3000 3 - 9` replays the floor-55, reach-3 Easy):
+
+| 300 seeds, first moves of a run | Hard | Medium | Easy before (55, reach 3) | Easy now (34, reach 2) |
+|---|---|---|---|---|
+| random bot, rewards in the first 100 moves | 0.89 | 0.89 | 0.89 | 2.26 |
+| corner bot, rewards in the first 100 moves | 1.15 | 1.15 | 1.15 | 2.46 |
+| random / corner, median move of the first reward | 81 / 72 | 81 / 72 | 81 / 72 | 51 / 45 |
+| `sim-fibonacci.js 150 3000`, per 100 moves in the first 150, random / greedy / corner | 1.16 / 1.45 / 1.32 | 1.30 / 1.76 / 1.48 | 1.30 / 1.76 / 1.48 | 2.99 / 3.65 / 3.15 |
+
+  Easy / Medium in the first 150 moves is now 2.1x to 2.3x (was 1.00); over whole runs (150 seeds, cap 3000, no
+  power-up use) 1.91 / 1.78 / 1.73 for random / greedy / corner (Hard / Medium / Easy per 100 moves: random 1.00 / 1.52
+  / 2.92, greedy 0.81 / 1.33 / 2.37, corner 0.66 / 1.20 / 2.08); with sensible use random 0.82 / 1.26 / 2.10 (1.66),
+  greedy 0.60 / 0.93 / 1.38 (1.48; the corner bot's Easy run with power-up use did not finish in the sim's time limit,
+  as in round 5: its runs reach the 3000-move cap). Medium against Hard in the opening is unchanged and still close: 1.00x in the first
+  100 moves, 1.11x to 1.16x in the first 150 (whole runs 1.53x to 1.83x). A Medium floor of 34 as well would make it
+  2.2x to 2.35x, but then Easy and Medium meet in the opening (1.09x to 1.12x), so it is left for the owner (it would
+  want an Easy floor of 21 with it).
+- The numbers below this line are the round-5 measurement of the first tiers (Easy floor 55, reach 3), kept for the
+  record.
 
 - Why not Two's reaches: in Fibonacci equal tiles do not join, so a second tile as big as the top tile is rare (the top
   tile is usually used at once to make the next one). Two's Medium (reach 0) paid only 1.07x to 1.12x Hard. A Fibonacci
@@ -224,11 +251,24 @@ new field). Medium and Easy add a second paying event, a JOIN that makes a big e
 - Saves (as Two): an old save (no tier) loads as Hard with its best (`bestScore`, `bestUsed`); Easy and Medium keep
   their own (`bests`); a first visit starts on Medium; the card says "<Tier> best N".
 
-### Trophies on the tiers (O-13; none added, the panel decides next)
+### Trophies on the tiers (O-13; one Hard trophy added, "Steep spiral", as in Two and Three)
 Unchanged and still honest: a power-up-free trophy (`fib_pure`) needs no rewards at all, so the tier does not help it;
 the move-shape trophies (`fib_chain`, `fib_run`, `thr_double`, `thr_mono`, `thr_flush`) are about the board, not the
 stock. Easier on Easy (more power-ups keep a run alive longer): the tile trophies (`fib_89` to `fib_10946`, `thr_96`,
 `thr_384`), the long-game ones (`fib_long`, `thr_long`) and `thr_five` (five flushes in a game: longer runs flush more).
+- TRIAGE6 S11 (REVIEW_GAMEPLAY6.md finding 2: 97% to 100% of the Hard tile trophies were made by Boost): the three Hard
+  trophies count only honest play. "The old way" (`two_hard`) and "Steep spiral" (`fib_hard`) test `d.honest`, the
+  biggest tile on the board that no Swap or Boost touched (the engine's `state.marks`, which a merge with a marked tile
+  keeps), so a Boosted or Swapped tile, or anything joined from one, never pays them; a tile made on the move right after
+  a Smash still counts (Smash marks no tile). "Colour storm" (`thr_hard`) tests `run.swiped`, the flushes a swipe made
+  and paid for (`f.paid`: not lined up by a Swap or Third, nor on the swipe right after one), kept by the client per
+  swipe number so an Undo takes its swipe's count back, and saved with the game (a run saved before counts its flushes
+  as swiped, as an old save's tiles count as unmarked). The older tile trophies (`two_2048`, `two_4096`, `fib_2584`) are
+  left as they were (they never claimed the hard way). Guards: `tests/test-trophies.js`, `tests/emu/two.cjs`,
+  `tests/emu/fibonacci.cjs`, `tests/emu/three.cjs`.
+- TRIAGE6 S13: "Hello, numbers" (`fam_first`) is reachable in the endless games: New game, or a level, that replaces a
+  run with moves reports that run's "end" (a run that locked has already reported it); the trophy reads "Finish a game.
+  In endless games, New game counts."
 
 ## Sudoku
 - Exactly 40 / 32 / 26 clues; every puzzle has one solution.
@@ -276,7 +316,9 @@ stock. Easier on Easy (more power-ups keep a run alive longer): the tile trophie
   (W-L-D): sensible player (win, block, else 5 half the time) Easy 391-2-7, Medium 169-133-98 (42%), Hard 0-358-42;
   the same player spending the Erase wherever the solver says it wins: Medium 180-124-96 (45%), Hard 101-260-39 (25%)
   before, 16-355-29 (4%) after. The test suite's own sensible player (Double or Erase out of a fork, Peek) with that
-  Erase: Medium 52.5%, Hard 43% before, 5% after (tests/test-fifteen.js, S10).
+  Erase: Medium 52.5%, Hard 43% before, 5% after (tests/test-fifteen.js, S10). That 4-5% is the sensible player, who
+  can be forked; Hard is not a wall (REVIEW_GAMEPLAY6.md finding 8, 400 matches): a learner who plays the solver's best
+  move with chance q wins Hard 36.8% at q 0.5, 66.3% at q 0.8 (83.8% with a well-used Undo), 81.3% at q 0.9.
 - A round won after Erase, Double, Peek or Undo pays nothing (Undo: round 5, S9, the one Undo rule of the round games,
   as Five: `state.undone` survives later rewinds, `result.why` "undo", the card says "No power-up after Undo this
   round", and Undo's tray line says "No rewards for the rest of this round" up front).

@@ -63,7 +63,7 @@
    section.more, never the end card's .over.more */
 section.more{ margin:22px 0 8px; } section.more h2{ margin:0 0 10px; font-size:var(--fs-lg); }
 /* round 3 (craft #3): at 320px the four pills stay on one row (RECORD no longer sits alone) */
-@media (max-width:360px){
+@media (max-width:340px){
   /* Tune's 44 px choices wrap under their label here: the band keeps room for both, so the board never moves */
   .hint{ min-height:calc(var(--tap) + 1.4em + 6px); }
 }
@@ -74,19 +74,25 @@ section.more{ margin:22px 0 8px; } section.more h2{ margin:0 0 10px; font-size:v
   .stat{ min-width:0; padding:6px 7px; }
   .stat > span{ letter-spacing:.03em; font-size:12px; line-height:1.1; }
 }
-@media (max-width:400px){
+@media (max-width:520px){ /* TRIAGE6 S4: every phone of the matrix (the Pro Max's Record dropped alone) */
   :root[data-text="large"] .stats{ flex-wrap:nowrap; gap:6px; }
   :root[data-text="large"] .stat{ min-width:0; flex:1 1 auto; padding:6px 6px; }
   :root[data-text="large"] .stat > span{ letter-spacing:.03em; line-height:1.1; }
+  /* TRIAGE6 S1: a label keeps room for two lines whether or not the values beside it make it wrap ("Held none" or a
+     held disc), so the row's height, and the board under it, never change with the values */
+  :root[data-text="large"] .stat > span{ min-height:2.2em; display:flex; align-items:flex-end; justify-content:center; }
 }
 /* R6 fit (O-15): the height of everything that stays in view with the board on a screen up to 860 px tall (the top bar,
    the rows above it and the controls under it), measured on the device matrix (tests/emu/devices.cjs); the board
    shrinks only when the screen is shorter than it plus this (shared/theme.css "R6 fit") */
 :root{ --fit-chrome:375px; } :root[data-text="large"]{ --fit-chrome:421px; }
 @media (max-width:520px){ :root{ --fit-chrome:322px; } :root[data-text="large"]{ --fit-chrome:351px; } }
-@media (max-width:360px){ :root{ --fit-chrome:344px; } }
+@media (max-width:340px){ :root{ --fit-chrome:344px; } }
 .board.four{ --fit-ratio:calc(7 / 6); }
-/* R6 fit: Four keeps its hint band (a status line, a warning ring or the Tune picker never moves the board, craft #11)
-   over the family's one-line lane; the always-there rule itself is one line */
-#app > #hint{ min-height:max(2.8em, calc(var(--tap) + 4px)); line-height:1.4; }
-@media (max-width:360px){ #app > #hint{ min-height:calc(var(--tap) + 1.4em + 6px); } }
+/* TRIAGE6 S1 (craft #8): the hint band is the Tune picker's height (every text line is one line), so nothing moves */
+#app > #hint{ min-height:calc(var(--tap) + 4px); line-height:1.4; }
+@media (max-width:400px){ .hint .pick{ gap:6px; margin-left:6px; } }
+@media (max-width:340px){ #app > #hint{ min-height:calc(var(--tap) + 1.4em + 6px); } }
+/* TRIAGE6 S1, S4: on a phone the stat row always has its own row under the title, so a value that grows or shrinks
+   (a held disc for "none", a record) never moves the header between one row and two, and the board with it */
+@media (max-width:520px){ header > .stats{ flex-basis:100%; } }

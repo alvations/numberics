@@ -42,11 +42,14 @@ module.exports = async function ({ browser, url, ck, shot }) {
   ck("the close button is at least 44 x 44", Math.round(xr.w) >= 44 && Math.round(xr.h) >= 44, JSON.stringify(xr)); // sub-pixel while the sheet slides in
   ck("the page behind does not scroll", await p.evaluate(() => getComputedStyle(document.documentElement).overflow === "hidden"));
   ck("the sections are Sound and feel, Seeing, Memory, in order", (await p.$$eval("#sh-settings .sec", s => s.map(x => x.textContent))).join("|") === "Sound and feel|Seeing|Memory");
-  ck("switches are button[role=switch][aria-checked], 52 x 32", await p.evaluate(() => [...document.querySelectorAll("#sh-settings .sw")].filter(b => b.offsetParent).every(b => {
-    const r = b.getBoundingClientRect(); return b.tagName === "BUTTON" && b.getAttribute("role") === "switch" && b.hasAttribute("aria-checked") && Math.round(r.width) === 52 && Math.round(r.height) === 32; })));
-  ck("segments are aria-pressed buttons 38 px high: music Style, Device / Less / Full and Dark / Light / Device", await p.evaluate(() => {
+  ck("switches are button[role=switch][aria-checked], 52 x 44 (TRIAGE6 S3), drawing the 52 x 32 track", await p.evaluate(() => [...document.querySelectorAll("#sh-settings [data-sw]")].filter(b => b.offsetParent).every(b => {
+    const r = b.getBoundingClientRect(), t = b.querySelector(".sw"), tr = t && t.getBoundingClientRect();
+    return b.tagName === "BUTTON" && b.getAttribute("role") === "switch" && b.hasAttribute("aria-checked") && Math.round(r.width) === 52 && Math.round(r.height) === 44 &&
+      tr && Math.round(tr.width) === 52 && Math.round(tr.height) === 32 && t.getAttribute("aria-checked") === b.getAttribute("aria-checked"); })));
+  ck("segments are aria-pressed buttons 38 px high (Music style 44, TRIAGE6 S3): music Style, Device / Less / Full and Dark / Light / Device", await p.evaluate(() => {
     const g = [...document.querySelectorAll("#sh-settings .seg3")].map(s => [...s.children].map(b => b.textContent.replace(/\u00a0/g, " ")).join("/"));
-    return g.join("|") === "Auto (per game)/Chill/Drift/Pocket/Quest/Blocks/Pulse/Epic|Device/Less/Full|Dark/Light/Device" && [...document.querySelectorAll("#sh-settings .seg3 button")].every(b => b.getBoundingClientRect().height >= 38 && b.hasAttribute("aria-pressed")); }));
+    return g.join("|") === "Auto/Chill/Drift/Pocket/Quest/Blocks/Pulse/Epic|Device/Less/Full|Dark/Light/Device" && [...document.querySelectorAll("#sh-settings .seg3 button")].every(b =>
+      b.getBoundingClientRect().height >= (b.dataset.seg === "musicStyle" ? 44 : 38) && b.hasAttribute("aria-pressed")); }));
   ck("Vibration shows where navigator.vibrate exists", await p.isVisible('#sh-settings [data-sw="haptics"]'));
   ck("defaults shown: sound on, Motion Device, Theme Device (TRIAGE4 D5), volume 50", await p.evaluate(() =>
     document.querySelector('[data-sw="sound"]').getAttribute("aria-checked") === "true" && document.querySelector('[data-seg="motion"][data-v="auto"]').getAttribute("aria-pressed") === "true" &&

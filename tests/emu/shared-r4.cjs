@@ -111,7 +111,7 @@ module.exports = async function ({ browser, url, ck, shot }) {
     const st = () => p.evaluate(() => { const b = document.querySelector("#topbar .tb-mute"), s = NumbericsSettings.get();
       return { pressed: b.getAttribute("aria-pressed"), sound: s.sound, music: s.music, label: b.getAttribute("aria-label"), off: getComputedStyle(b.querySelector(".tb-off")).display !== "none" }; });
     let s = await st();
-    ck("D2: the speaker button is in the top bar, named, not pressed, Sound and Music on", s.pressed === "false" && s.sound && s.music && s.label === "Mute sound and music" && !s.off, JSON.stringify(s));
+    ck("D2: the speaker button is in the top bar, named, not pressed, Sound and Music on", s.pressed === "false" && s.sound && s.music && s.label === "Mute" && !s.off, JSON.stringify(s));
     await shot(p, "topbar-light-390");
     await p.click("#topbar .tb-mute"); s = await st();
     ck("D2: one tap mutes Sound and Music together and shows the struck speaker", s.pressed === "true" && !s.sound && !s.music && s.off, JSON.stringify(s));

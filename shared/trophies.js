@@ -49,9 +49,11 @@
   function glyphInner(name) {
     var m = /^(sq|disc):(.{1,5})$/.exec(name || "");
     if (!m) return GLYPHS[name] || "";
-    var t = m[2], fs = t.length <= 2 ? 9 : t.length === 3 ? 7.6 : 6, y = Math.round((12 + fs * 0.42) * 10) / 10;
+    // four digits held inside the outline (TRIAGE6 S7)
+    var t = m[2], fs = t.length <= 2 ? 9 : t.length === 3 ? 7.6 : 5.6, y = Math.round((12 + fs * 0.42) * 10) / 10;
     return (m[1] === "sq" ? '<rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/>' : c(12, 12, 8.5)) +
       '<text x="12" y="' + y + '" text-anchor="middle" font-size="' + fs + '" font-weight="800" fill="currentColor" stroke="none"' +
+      (t.length >= 4 ? ' textLength="13" lengthAdjust="spacingAndGlyphs"' : "") +
       ' font-family="system-ui,sans-serif">' + esc(t) + "</text>";
   }
   function glyph(name) { return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + glyphInner(name) + "</svg>"; }
@@ -109,7 +111,8 @@
   }
   var ANY = "*", MOVE_END = ["move", "end"];
   // Everywhere (events from every game)
-  T("fam_first", "fam", "Hello, numbers", "Finish your first game.", "star", 0, ["end", "round", "solve"], function () { return true; });
+  // TRIAGE6 S13: the endless games (Two, Three, Fibonacci) also report "end" when New game (or a level) replaces a run with moves
+  T("fam_first", "fam", "Hello, numbers", "Finish a game. In endless games, New game counts.", "star", 0, ["end", "round", "solve"], function () { return true; });
   T("fam_five", "fam", "High five", "Play five different games.", "hands", 0, ANY, function (d, x) { return Object.keys(x.fam.played).length >= 5; });
   T("fam_all", "fam", "The whole set", "Play all ten games.", "grid", 0, ANY, function (d, x) { return GAMES.every(function (g) { return !!x.fam.played[g]; }); });
   T("fam_daily", "fam", "Same for everyone", "Finish a Daily.", "cal", 0, ["end", "solve"], function (d, x, e) { return isDaily(e, d, x.game); });
@@ -123,7 +126,7 @@
   T("fib_2584", "fibonacci", "The old goal", "Make 2584, then keep going.", "line", 0, MOVE_END, function (d) { return num(d.value) >= 2584; });
   T("fib_10946", "fibonacci", "Golden ratio", "Make 10946.", "spiral", 0, MOVE_END, function (d) { return num(d.value) >= 10946; });
   T("fib_pure", "fibonacci", "Unaided", "Make a 987 without power-ups.", "leaf", 0, MOVE_END, function (d) { return num(d.value) >= 987 && run(d).used === 0; });
-  T("fib_hard", "fibonacci", "Steep spiral", "Make 1597 on Hard.", "crown", 0, MOVE_END, function (d) { return d.tier === "hard" && num(d.value) >= 1597; });
+  T("fib_hard", "fibonacci", "Steep spiral", "Make 1597 on Hard, no Boost or Swap.", "crown", 0, MOVE_END, function (d) { return d.tier === "hard" && num(d.honest) >= 1597; }); // honest: the biggest tile no Swap or Boost touched (TRIAGE6 S11)
   T("fib_chain", "fibonacci", "Domino", "Three joins in one move.", "bolt", 0, ["move"], function (d) { return num(d.merges) >= 3; });
   T("fib_run", "fibonacci", "In sequence", "Four neighbours in the run.", "rain", 1, ["move"], function (d) { return fibRun(d.grid); });
   T("fib_long", "fibonacci", "Patient spiral", "A very long game.", "hourglass", 1, ["move"], function (d) { return num(d.moves) >= 500; });
@@ -134,7 +137,7 @@
   T("two_8192", "two", "Far beyond", "Make 8192.", "crown", 0, MOVE_END, function (d) { return num(d.top) >= 13; });
   T("two_pure", "two", "No help needed", "Make 1024 without power-ups.", "leaf", 0, MOVE_END, function (d) { return num(d.top) >= 10 && run(d).used === 0; });
   T("two_score", "two", "Big number", "Score 20,000 in one game.", "target", 0, MOVE_END, function (d) { return num(d.score) >= 20000; });
-  T("two_hard", "two", "The old way", "Make 2048 on Hard.", "sq:2048", 0, MOVE_END, function (d) { return d.tier === "hard" && num(d.top) >= 11; });
+  T("two_hard", "two", "The old way", "Make 2048 on Hard, no Boost or Swap.", "sq:2048", 0, MOVE_END, function (d) { return d.tier === "hard" && num(d.honest) >= 11; }); // honest: the biggest tile no Swap or Boost touched (TRIAGE6 S11)
   T("two_chain", "two", "Chain reaction", "Four joins in one move.", "bolt", 0, ["move"], function (d) { return num(d.merges) >= 4; });
   T("two_comeback", "two", "Second wind", "Got unstuck and kept going.", "heart", 1, ["move"], function (d) {
     var s = run(d).stuckUse; return typeof s === "number" && num(d.moves) - s >= 50; });
@@ -147,7 +150,7 @@
   T("thr_384", "three", "Big three", "Make a 384.", "sq:384", 0, ["swipe"], function (d) { return num(d.top) >= 384; });
   T("thr_five", "three", "Rainbow run", "Five flushes in one game.", "star", 0, ["swipe", "end"], function (d) { return num(run(d).flushes) >= 5; });
   T("thr_double", "three", "Double rainbow", "Two flushes from one swipe.", "waves", 0, ["swipe"], function (d) { return num(d.flushes) >= 2; });
-  T("thr_hard", "three", "Colour storm", "Ten flushes in one game on Hard.", "crown", 0, ["swipe", "end"], function (d) { return d.tier === "hard" && num(run(d).flushes) >= 10; });
+  T("thr_hard", "three", "Colour storm", "Swipe ten flushes in one game on Hard.", "crown", 0, ["swipe", "end"], function (d) { return d.tier === "hard" && num(run(d).swiped) >= 10; }); // swiped: flushes a swipe made, not lined up by Swap or Third (TRIAGE6 S11)
   T("thr_mono", "three", "All grown up", "A full board with no 1s or 2s.", "grid", 1, ["swipe"], function (d) { return grownUp(d.grid); });
   T("thr_long", "three", "Unhurried", "A very long game.", "hourglass", 1, ["swipe"], function (d) { return num(d.moves) >= 300; });
   // Four: end {won, level, how:"colour"|"ten"|"both", lastSlot, used}
@@ -341,7 +344,7 @@
     var out = "";
     order().forEach(function (g) {
       var mine = REG.filter(function (t) { return t.game === g && keep(t); }); if (!mine.length) return;
-      out += '<div class="tro-game">' + esc(NAMES[g]) + '</div><div class="tro">' + mine.map(function (t) {
+      out += '<div class="tro-game" data-game="' + g + '">' + esc(NAMES[g]) + '</div><div class="tro">' + mine.map(function (t) {
         return '<div class="tr' + (t.secret ? " secret" : "") + (locked ? " locked" : "") + '" data-trophy="' + t.id + '"' +
           (locked ? ' data-locked="1"' : "") + ">" + glyph(t.glyph) + "<div><b>" + esc(t.name) + "</b><small>" + esc(t.desc) +
           (locked ? '<span class="vh"> Not earned yet.</span>' : "") + "</small></div></div>";
@@ -390,8 +393,21 @@
     clearUnseen();
     var U = lib("NumbericsUI"), r = null;
     try { if (U && U.sheet) r = U.sheet("trophies", build, { title: "Trophies" }); } catch (e) { r = null; }
-    if (U && typeof U.open === "function" && U.open()) return r;   // B1's sheet is up
-    return doc.body ? fallback(doc) : null;
+    if (U && typeof U.open === "function" && U.open()) { pin(r); return r; }   // B1's sheet is up
+    if (!doc.body) return null;
+    var f = fallback(doc); pin(f.querySelector(".sh-body")); return f;
+  }
+  // TRIAGE6 S7: title and Close pinned (as Settings); from a game, open at its first section
+  function pin(body) {
+    var doc = dom(); if (!doc || !body || !body.parentNode) return;
+    var sh = body.parentNode, head = sh.querySelector(".sh-head");
+    if (head) head.style.cssText = "position:sticky;top:-8px;z-index:2;background:var(--panel);margin:0 0 10px;padding:4px 0";
+    var cur = doc.querySelector("#games[data-current]"), g = cur ? norm(cur.getAttribute("data-current")) : "";
+    var sec = g && GAMES.indexOf(g) >= 0 ? body.querySelector('.tro-game[data-game="' + g + '"]') : null;
+    if (!sec) { sh.scrollTop = 0; return; }
+    try { // twice: pinned, the header sits higher
+      for (var i = 0; i < 2; i++) sh.scrollTop += sec.getBoundingClientRect().top - (head ? head.getBoundingClientRect().bottom : sh.getBoundingClientRect().top) - 4;
+    } catch (e) { /* stays at the top */ }
   }
   // the unseen dot on the cup after the top bar is built (ui.js loads last)
   (function () {

@@ -389,14 +389,14 @@ t("O-9: Two has its own page in two/, like the other games: shared paths, home l
   ok(!/\.layout\{|\.side\b/.test(src["style.css"]), "the old side-column layout is gone");
   ["engine.js", "game.js", "style.css"].forEach(f => ok(!fs.existsSync(path.join(root, f)), "no " + f + " left at the root"));
 });
-t("O-9: the root is the games page: top bar, Today, the heading and lede, the cards, the footer line; no game", () => {
+t("O-9: the root is the games page: top bar, Today, the heading, the cards, the footer line; no game", () => {
   const h = fs.readFileSync(path.join(root, "index.html"), "utf8");
   ok(/<title>Numberics<\/title>/.test(h), "title");
-  ok(/<div id="topbar" class="topbar" data-root=""><\/div>\s*<main id="app" class="home">\s*<section id="today" class="today"[^>]*><\/section>\s*<h1 id="more">Ten number games<\/h1>\s*<p class="lede">From the smallest number to the biggest\. Free, no ads, saved on this device\.<\/p>\s*<div id="games" class="cards" data-root=""[^>]*><\/div>\s*<p class="foot-note">Your scores and trophies stay on this device\. Nothing is sent anywhere\.<\/p>/.test(h), "top bar, Today, heading, lede, cards, footer line");
+  ok(/<div id="topbar" class="topbar" data-root=""><\/div>\s*<main id="app" class="home">\s*<section id="today" class="today"[^>]*><\/section>\s*<h1 id="more">Ten number games<\/h1>\s*<div id="games" class="cards" data-root=""[^>]*><\/div>\s*<p class="foot-note">Your scores and trophies stay on this device\. Nothing is sent anywhere\.<\/p>/.test(h), "top bar, Today, heading, cards, footer line (no lede, O-19)");
   ok(!/data-current/.test(h), "no card is marked Playing");
   ok(!/id="board"|id="tray"|id="score"|class="how"|data-howto|engine\.js|game\.js|power\.js|howto\.js|motion\.js/.test(h), "no board, stats, how-to or game scripts");
   const css = fs.readFileSync(path.join(root, "home.css"), "utf8");
-  ok(/#app\.home\{ max-width:760px;/.test(css) && /#today\.today:empty\{ min-height:146px; \}/.test(css), "one column, Today keeps its height");
+  ok(/#app\.home\{ max-width:760px;/.test(css) && /#today\.today:empty\{ min-height:124px; \}/.test(css), "one column, Today keeps its height");
   ok(!/\.cards\{|\.card\{|\.today\{/.test(css), "the cards and Today are the shared components as they are");
 });
 t("R5: the tray is the shared one (descriptions, aria-disabled, tap explains) and loads before game.js", () => {
@@ -451,7 +451,10 @@ t("D-Two motion (REDESIGN.md 5.3, 5.11, 5.12): a keyed layer, never a rebuilt bo
 });
 t("D-Two trophies, progress, how-to and music (REDESIGN.md 8.4, 3.5, 1.3, MUSIC.md)", () => {
   const g = src["game.js"], h = src["index.html"];
-  ["move", "power", "end"].forEach(ev => ok(new RegExp('trophy\\("' + ev + '", \\{').test(g), "reports " + ev));
+  ["move", "power", "end"].forEach(ev => ok(new RegExp('trophy\\("' + ev + '", (\\{|endData\\(\\)|quit\\))').test(g), "reports " + ev));
+  // TRIAGE6 S11, S13: the move and end reports carry the honest top tile; New game after a run reports its end
+  ok(/trophy\("move", \{ top: state\.top, honest: honest\(state\),/.test(g) && /honest: honest\(state\), tier: N\.tierOf\(state\), run: run \}/.test(g), "honest top tile");
+  ok(/var quit = state\.moves > 0 && !state\.over \? endData\(\) : null;/.test(g) && /function finish\(quit\) \{ if \(quit\) trophy\("end", quit\); \}/.test(g), "New game finishes a run");
   ok(/merges: r\.merges\.length, grid: state\.grid\.slice\(\),\s*moves: state\.moves, stuck: !N\.canMove\(state\), tier: N\.tierOf\(state\), run: run/.test(g), "move fields (O-13: with the tier)");
   ok(/run: run \}\);\s*\/\/ the card summary/.test(g) || /store\.save\(\{ state: state, bestScore: best\.score, bestTop: best\.top, bestBefore: bestBefore, run: run \}\)/.test(g), "the run record is saved with the game");
   ok(/NP\.put\("two", \{ best:/.test(g), "progress put on persist");

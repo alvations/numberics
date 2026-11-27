@@ -26,10 +26,12 @@
   // Tray: defs = [{id, label, desc, earn?}] (4, Undo first); opts = {armed, disabled(id), onUse(id), earn, hint, onInfo}.
   // Buttons are never `disabled`: aria-disabled + class "empty", and a tap explains why.
   function info(d, s, why, opts) {
-    var t = d.label + ": " + (d.desc || d.title || "") + " ";
-    if (typeof why === "string" && why) t += why;
-    else if (!s[d.id]) t += (d.earn || opts.earn || "");
-    return t.trim();
+    var desc = (d.desc || d.title || ""), t = d.label + ": " + desc + " ", w = typeof why === "string" && why;
+    if (w) t += why;
+    else if (!s[d.id]) t += (d.earn || (opts && opts.earn) || "");
+    t = t.trim();
+    if (typeof document !== "undefined") { LAST = {}; LAST[t] = { label: d.label, desc: desc, why: !!w }; }
+    return t;
   }
   function tray(el, defs, s, opts) {
     opts = opts || {};
@@ -57,5 +59,68 @@
       el.appendChild(b);
     });
   }
-  return { CAP: CAP, stock: stock, total: total, award: award, spend: spend, tray: tray, info: info };
+  // TRIAGE6 S1: the hint never grows past one line, so it never moves the board. A line too long shows its first
+  // sentence (a power-up: its name and reason, or what it does); the rest is for screen readers only (textContent is
+  // unchanged) and How to play has it. LAST: info() text -> its parts.
+  var LAST = {};
+  function parts(t) { // sentences, each with its trailing space
+    var out = [], re = /[.?!](\s+)(?=\S)/g, at = 0, m;
+    while ((m = re.exec(t))) { out.push(t.slice(at, m.index + 1 + m[1].length)); at = m.index + 1 + m[1].length; }
+    out.push(t.slice(at));
+    var last = out.pop(), m2 = /^(.*\S)(\s+\([^()]*\)\.?)$/.exec(last); // "(Esc cancels)" at the end
+    if (m2) out.push(m2[1], m2[2]); else out.push(last);
+    return out.filter(function (x) { return x; });
+  }
+  function oneLine(h) {
+    var lh = parseFloat(getComputedStyle(h).lineHeight) || parseFloat(getComputedStyle(h).fontSize) * 1.45, tops = {}, n = 0;
+    var w = document.createTreeWalker(h, 4, null), t;
+    while ((t = w.nextNode())) {
+      if (t.parentNode.closest && t.parentNode.closest(".nm-sr")) continue;
+      var r = document.createRange(); r.selectNodeContents(t);
+      Array.prototype.forEach.call(r.getClientRects(), function (x) { if (x.width > 1) { var k = Math.round(x.top / (lh / 2)); if (!tops[k]) { tops[k] = 1; n++; } } });
+    }
+    return n <= 1;
+  }
+  // show: the parts on show; one inline wrapper keeps a flex hint (Four, Nine) one run of text
+  function build(h, segs, show) {
+    var wrap = document.createElement("span"); wrap.className = "nm-fit";
+    segs.forEach(function (s, i) {
+      if (show.indexOf(i) >= 0) wrap.appendChild(document.createTextNode(s));
+      else { var sp = document.createElement("span"); sp.className = "nm-sr"; sp.textContent = s; wrap.appendChild(sp); }
+    });
+    h.textContent = ""; h.appendChild(wrap);
+  }
+  function fit(h) {
+    if (!h || h.querySelector("*:not(.nm-sr):not(.nm-fit)")) return; // Four's Tune picker
+    var full = h.textContent; if (!full || h.getClientRects().length === 0) return;
+    if (h.querySelector(".nm-fit")) h.textContent = full;
+    if (oneLine(h)) return done(h);
+    var p = LAST[full], tries = [];
+    if (p) {
+      var head = p.label + ": ", segs = [head].concat(parts(full.slice(head.length)));
+      var nd = parts(p.desc).length, all = segs.map(function (x, i) { return i; });
+      if (p.why) tries.push([segs, [0].concat(all.slice(1 + nd))]);
+      tries.push([segs, all.slice(0, 1 + nd)]);
+      tries.push([segs, [0, 1]]);
+    } else {
+      var sg = parts(full);
+      for (var k = sg.length - 1; k >= 1; k--) tries.push([sg, sg.map(function (x, i) { return i; }).slice(0, k)]);
+    }
+    for (var i = 0; i < tries.length; i++) { build(h, tries[i][0], tries[i][1]); if (oneLine(h)) break; }
+    done(h);
+  }
+  function done(h) { if (h.__nmObs) h.__nmObs.takeRecords(); } // our own writes do not wake it
+  function watch(h) {
+    if (!h || h.__nmObs || typeof MutationObserver === "undefined") return;
+    h.__nmObs = new MutationObserver(function () { fit(h); });
+    h.__nmObs.observe(h, { childList: true, characterData: true, subtree: true });
+    fit(h);
+    var t = null;
+    if (typeof addEventListener === "function") addEventListener("resize", function () { clearTimeout(t); t = setTimeout(function () { fit(h); }, 100); });
+  }
+  if (typeof document !== "undefined" && document.getElementById) {
+    var go = function () { watch(document.getElementById("hint")); };
+    if (document.getElementById("hint")) go(); else document.addEventListener("DOMContentLoaded", go);
+  }
+  return { CAP: CAP, stock: stock, total: total, award: award, spend: spend, tray: tray, info: info, fit: fit };
 });

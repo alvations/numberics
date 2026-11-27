@@ -1,13 +1,9 @@
 /* SPDX-License-Identifier: Apache-2.0 | Copyright 2026 alvations (Melon Lab)
- * Numberics Three: browser client. The engine (engine.js) owns every rule;
- * this file only draws, listens, and remembers.
- * Motion (docs/design/REDESIGN.md 5.4): every tile keeps its element (NumbericsMotion.layer, keyed by identity) and
- * slides one cell over T.step; a merge pops on top after the slide; the dealt tile enters from outside the edge it was
- * swiped away from, with the slide; a Flush plays as the slide lands: the run leaves the board at once and its tiles,
- * now only leaving ghosts, swell and shrink away under the rainbow (about 400 ms in all, TRIAGE4).
- * The state is authoritative before any animation starts: a new input finishes the running timeline at once
- * (flush()) and is applied immediately, so no input is ever dropped or delayed (5.11). Sounds follow the family's one
- * rule (shared/motion.js, TRIAGE4 D7): the pending ones play at once, one of each, and the new input's own play with it. */
+ * Numberics Three: browser client. The engine (engine.js) owns every rule; this file draws, listens, remembers.
+ * Motion (REDESIGN.md 5.4): tiles keep their element (NumbericsMotion.layer) and slide one cell over T.step; a merge pops
+ * after the slide; the dealt tile enters from beyond the edge; a Flush plays as the slide lands: the run leaves the board
+ * at once and its ghosts swell and shrink under the rainbow (about 400 ms, TRIAGE4). The state is authoritative first: a
+ * new input finishes the timeline (flush()) and applies at once (5.11). Sounds: shared/motion.js's one rule (D7). */
 (function () {
   "use strict";
   var E = window.NumbericsThree, K = window.NumbericsKit, P = window.NumbericsPower, M = window.NumbericsMotion;
@@ -28,10 +24,7 @@
 
   var saved = store.load();
   var hadSave = !!(saved && valid(saved.state));
-  // Tiers (O-13, as Two: three/engine.js payFrom): Easy, Medium, Hard differ only in which joins also earn a power-up
-  // (Hard: flushes only). The tier is the state's own (state.tier; none = Hard), so a save from before the tiers loads
-  // as Hard and nobody's game in progress changes rules. A first visit with no save starts on Medium. `tier` (the
-  // choice for the next game) is saved with the game.
+  // Tiers (O-13, engine payFrom): state.tier (none = Hard, so old saves are Hard); a first visit is Medium
   var TIER_NAME = { easy: "Easy", medium: "Medium", hard: "Hard" };
   function okTier(t) { return E.TIERS.indexOf(t) >= 0; }
   var tier = saved && okTier(saved.tier) ? saved.tier : hadSave ? E.tierOf(saved.state) : "medium";
@@ -58,6 +51,14 @@
   var note = "";                   // a tray explanation in the hint line, until the next action
   var pills = [];                  // trophies earned by the run's last swipe and its end, shown on the end card
   var ended = !!state.over;        // the end of this run was reported (once per run)
+  // S11: flushes a swipe made (not lined up by Swap or Third): base + a count per swipe number (Undo drops one)
+  function swfOf(o, s) {
+    var ok = o && o.at && Number.isInteger(o.base) && o.base >= 0, r = { base: ok ? o.base : s.flushes || 0, at: {} };
+    if (ok) Object.keys(o.at).forEach(function (k) { if (+k <= s.moves && o.at[k] > 0) r.at[k] = Math.floor(o.at[k]); });
+    return r;
+  }
+  var swf = swfOf(hadSave && saved.swf, state);
+  function swiped() { var n = swf.base; Object.keys(swf.at).forEach(function (k) { n += swf.at[k]; }); return n; }
 
   var $ = function (id) { return document.getElementById(id); };
   var boardEl = $("board"), tilesEl = $("tiles"), cellsEl = $("cells");
@@ -71,7 +72,7 @@
     best = bests[E.tierOf(state)];
     if (state.score > best.score) { best.score = state.score; best.used = state.used; }
     store.save({ state: state, tier: tier, bestScore: bests.hard.score, bestUsed: bests.hard.used,
-      bests: { easy: bests.easy, medium: bests.medium }, base: base, seen: seen, flushed: flushed });
+      bests: { easy: bests.easy, medium: bests.medium }, base: base, seen: seen, flushed: flushed, swf: swf });
     try { // the card summary: this tier's best
       if (PR) PR.put(ID, { best: best.score ? TIER_NAME[E.tierOf(state)] + " best " + K.fmt(best.score) : "", live: !state.over && state.moves > 0,
         liveText: "Score " + K.fmt(state.score) });
@@ -159,51 +160,54 @@
   }
 
   // ---- drawing the chrome (stats, tray, hint, end card) ----
-  // how each tier earns, one short sentence each (the tray says it; How to play says the same; O-14)
+  // how each tier earns; TRIAGE6 S1: each hint line fits one line on every matrix phone (_tiers.cjs measures hints())
   var EARNS = {
-    hard: "Earn one with every Flush.",
-    medium: "Earn one with every Flush, or a join as big as your top tile (18 up).",
-    easy: "Earn one with every Flush, or a join half your top tile or more (9 up)."
+    hard: "only a flush earns a power-up",
+    medium: "a flush or a join as big as your biggest tile this game, 18 or more, earns a power-up",
+    easy: "a flush or a join at least half your biggest tile this game, 9 or more, earns a power-up"
   };
+  var EARN_SHORT = { hard: "earned by a rainbow flush.", medium: "earned by a flush or a big join.", easy: "earned by a flush or a big join." };
   var DEFS = [
-    { id: "undo", label: "Undo", desc: "Take back the last move." },
-    { id: "smash", label: "Smash", desc: "Remove one tile." },
-    { id: "swap", label: "Swap", desc: "Trade two neighbouring tiles." },
-    { id: "third", label: "Third", desc: "Turn a 1 or a 2 into a 3." },
+    { id: "undo", label: "Undo", desc: "Take back the last move.", short: "take back a move" },
+    { id: "smash", label: "Smash", desc: "Remove one tile.", short: "remove a tile" },
+    { id: "swap", label: "Swap", desc: "Trade two neighbouring tiles.", short: "trade two neighbours" },
+    { id: "third", label: "Third", desc: "Turn a 1 or a 2 into a 3.", short: "turn a 1 or 2 into 3" },
   ];
-  // the tray's defs with this tier's earn line (Undo: you start with one)
-  function defs() {
-    var e = EARNS[E.tierOf(state)];
-    return DEFS.map(function (d) { return { id: d.id, label: d.label, desc: d.desc, earn: (d.id === "undo" ? "You start with one. " : "") + e }; });
-  }
+  function defs() { return DEFS; }
   var NAME = { undo: "Undo", smash: "Smash", swap: "Swap", third: "Third" };
-  // targeting copy always says how to tap (phones aim by tapping); with a keyboard it adds arrows + Enter and Esc.
-  // Every line fits on one line at 375 px, so the hint never pushes the board down (craft #11, #13).
-  var HINT = { smash: "Tap a tile to smash it.", swap: "Tap two neighbours to swap.", third: "Tap a 1 or a 2 to make a 3." };
-  var KHINT = { smash: "Tap a tile to smash, or arrows + Enter.", swap: "Tap 2 neighbours, or arrows + Enter.", // one line at 375 px (O-14)
+  function trayLine(id) { return why(id) || NAME[id] + ": " + EARN_SHORT[E.tierOf(state)]; }
+  // S12: a picked level's line
+  var LEVEL = { easy: "Easy: the most power-ups, same board.", medium: "Medium: more power-ups than Hard.",
+                hard: "Hard: power-ups only for a flush." };
+  // S8, S9: the hint names the "Sure?" button and the level; after a key, Press, never Tap
+  function armLine(t, keys) { return keys ? "Press again to play " + TIER_NAME[t] + ". This ends the run." : "Tap Sure? to play " + TIER_NAME[t] + ". This ends the run."; }
+  var HINT = { smash: "Tap a tile to smash it.", swap: "Tap two neighbours.", third: "Tap a 1 or a 2." };
+  var KHINT = { smash: "Tap a tile to smash, or arrows + Enter.", swap: "Tap 2 neighbours, or arrows + Enter.",
                 third: "Tap a 1 or a 2, or arrows + Enter." };
   function targetHint() {
     var keys = desk || targeting.kbd, n = targeting.name;
     if (n === "swap" && targeting.picks.length) return keys ? "Now tap a neighbour to swap with. Esc cancels." : "Now tap a neighbour. Tap Swap to cancel.";
     return keys ? KHINT[n] + " Esc cancels." : HINT[n] + " Tap " + NAME[n] + " to cancel.";
   }
-  var TIP = "Tip: line up 3, 6, 9 in a row or column for a rainbow flush.";
+  var TIP = "Tip: line up 3, 6, 9 for a rainbow flush.";
   function onlyUndo() { var can = E.POWERS.filter(function (p) { return E.usable(state, p); }); return can.length === 1 && can[0] === "undo"; }
   // stuck but not over: say what can still act (with only Undo left, say so plainly: gameplay #1, cold #19)
+  var STUCK_UNDO = "Stuck. Undo a move, or start a new game.", STUCK = "Stuck. Use a power-up to keep going.";
+  var START = "Swipe: every tile moves one step.", SUMMARY = "Tap the board for the summary.";
   function stuckHint() {
     var can = E.POWERS.filter(function (p) { return E.usable(state, p); });
-    return can.length === 1 && can[0] === "undo" ? "Stuck. Undo a move, or start a new game." : "Stuck. Use a power-up to keep going.";
+    return can.length === 1 && can[0] === "undo" ? STUCK_UNDO : STUCK;
   }
   // why a charged power-up cannot act right now (false: it can, or it has no charge, so the tray says how to earn)
+  var WHY = { over: "The run is over.", undo: "Undo: nothing to take back yet.", smash: "Smash: the board is empty.",
+              swap: "Swap: no two different neighbours.", third: "Third: no 1 or 2 on the board." };
   function why(id) {
-    if (state.over) return "The run is over.";
+    if (state.over) return WHY.over;
     if (!state.power[id] || E.usable(state, id)) return false;
-    return { undo: "Nothing to take back yet.", smash: "The board is empty.",
-             swap: "No two different tiles sit side by side.", third: "There is no 1 or 2 on the board." }[id];
+    return WHY[id];
   }
   function explain(id) {
-    var d = defs()[E.POWERS.indexOf(id)];
-    note = P.info(d, state.power, why(id), {}); chrome();
+    note = trayLine(id); chrome();
     snd("bad");
   }
 
@@ -223,17 +227,17 @@
       armed: targeting && targeting.name,
       disabled: why,
       onUse: activate,
-      onInfo: function (id, text) { note = text; chrome(); },
+      onInfo: function (id) { note = trayLine(id); chrome(); },
     });
     // stuck with only Undo left: the run is over unless it is rewound, so it gets the end card too (cold #13), with Undo
     var stuck = !state.over && !E.canMove(state) && onlyUndo();
     $("hint").textContent = targeting ? targetHint()
-      : tierArm && !state.over ? "Tap " + TIER_NAME[tierArm] + " again: this ends the run."
+      : tierArm && !state.over ? armLine(tierArm, tierKeys)
       : note ? note
-      : state.over ? (viewing ? "Tap the board for the summary." : "")
+      : state.over ? (viewing ? SUMMARY : "")
       : stuck ? ""
       : !E.canMove(state) ? stuckHint()
-      : !state.moves ? "Swipe to start: every tile moves one step."
+      : !state.moves ? START
       : !flushed && !state.flushes ? TIP : "";
     Array.prototype.forEach.call(cellsEl.children, function (c, k) {
       c.classList.toggle("sel", !!(targeting && targeting.picks.indexOf(k) >= 0));
@@ -270,9 +274,8 @@
   // the whole board at once, no slide (load, New game, Undo: a cross-fade)
   function render(fade) { rekey(); L.sync(tilesOf(state.grid, ids), fade ? { fade: true } : {}); chrome(); }
 
-  // ---- trophies (REDESIGN.md 8.4): swipe {flushes, top, grid, moves}, end {score, flushes}; run {used, flushes}.
-  // The run record is the engine state's own used and flushes counts (Undo restores them with the snapshot). ----
-  function run() { return { used: state.used, flushes: state.flushes }; }
+  // ---- trophies (8.4): swipe {flushes, top, grid, moves}, end {score, flushes}; run {used, flushes, swiped} ----
+  function run() { return { used: state.used, flushes: state.flushes, swiped: swiped() }; }
   function report(ev, data) { try { return T ? T.report(ID, ev, data) : []; } catch (e) { return []; } }
   function reportEnd() {
     if (!state.over || ended) return;
@@ -286,9 +289,12 @@
   function earned(list) {
     var got = []; list.forEach(function (f) { if (f.power && got.indexOf(f.power) < 0) got.push(f.power); }); // flushes and joins
     if (!got.length) return "";
-    if (got.length > 1) return "Earned " + got.map(function (p) { return NAME[p]; }).join(" and ") + ". Tap one to see what it does.";
+    if (got.length > 1) {
+      var names = got.map(function (p) { return NAME[p]; });
+      return "Earned " + names.slice(0, -1).join(", ") + " and " + names[names.length - 1] + (names.length === 2 ? ". Tap one to use it." : ".");
+    }
     var d = DEFS[E.POWERS.indexOf(got[0])];
-    return "Earned " + (got[0] === "undo" ? "an " : "a ") + d.label + ": " + d.desc.charAt(0).toLowerCase() + d.desc.slice(1);
+    return "Earned " + (got[0] === "undo" ? "an " : "a ") + d.label + ": " + d.short + ".";
   }
   // joins (Easy, Medium: O-13) that reached the tier's bar: each pays "+1 Name" in the same toast as the swipe's flush
   function announce(list, joins) {
@@ -336,6 +342,8 @@
     if (!r.moved) return;
     note = "";
     state = r.state;
+    var sw = r.flushes.filter(function (f) { return f.paid; }).length; // S11
+    if (sw) swf.at[state.moves] = sw; else delete swf.at[state.moves];
     // the board right after the one-step slide (before any flush or the dealt tile)
     var G = old.grid.slice();
     r.trace.forEach(function (t) { G[t.to] = t.merge ? G[t.to] + G[t.from] : G[t.from]; G[t.from] = 0; });
@@ -387,7 +395,7 @@
     if (state.over || !E.usable(state, name)) { chrome(); return explain(name); }
     if (name === "undo") {
       var u = E.use(state, "undo");
-      if (u.ok) { state = u.state; ended = false; pills = []; persist(); K.toast("Rewound one move"); }
+      if (u.ok) { state = u.state; ended = false; pills = []; swf = swfOf(swf, state); persist(); K.toast("Rewound one move"); }
       return render(true);
     }
     targeting = { name: name, picks: [], cur: -1, kbd: !!kbd };
@@ -485,31 +493,36 @@
     viewing = on; note = ""; chrome();
     if (on) boardEl.focus({ preventScroll: true }); else $("again").focus({ preventScroll: true });
   }
+  // TRIAGE6 S13: New game (or a level) replacing a run with moves finishes it ("end", reported after the toast)
   function startNew(t) {
-    flush(); targeting = null; note = ""; viewing = false; pills = []; ended = false; disarmTiers();
+    flush(); targeting = null; note = ""; viewing = false; pills = [];
+    var quit = state.moves > 0 && !ended ? { score: state.score, flushes: state.flushes, tier: E.tierOf(state), run: run() } : null;
+    ended = false; disarmTiers();
     if (state.score > best.score) { best.score = state.score; best.used = state.used; }
     if (t) tier = t;
     best = bests[tier]; base = best.score;
-    state = E.newGame(K.freshSeed(), tier); persist(); render(true);
+    state = E.newGame(K.freshSeed(), tier); swf = { base: 0, at: {} }; persist(); render(true);
     duck(false);
+    return quit;
   }
-  // ---- difficulty (the family's #diff row, as Two): a different tier starts a new game in it; while a run is going
-  // the button first says "Sure?" for 3 s and the hint line says why (R10). The choice is saved. ----
-  var tierArm = null, tierT = null;
+  function finish(quit) { if (quit) report("end", quit); }
+  // ---- difficulty (#diff, as Two): a tier starts a new game in it; mid-run the button says "Sure?" for 3 s (R10) ----
+  var tierArm = null, tierT = null, tierKeys = false;
   function disarmTiers() {
     clearTimeout(tierT); tierT = null; tierArm = null;
     Array.prototype.forEach.call($("diff").children, function (x) { x.textContent = TIER_NAME[x.getAttribute("data-diff")]; });
   }
   Array.prototype.forEach.call($("diff").children, function (b) {
     var t = b.getAttribute("data-diff");
-    b.addEventListener("click", function () {
+    b.addEventListener("click", function (e) {
       snd("tick");
       if (t === E.tierOf(state)) return;
       if (state.moves > 0 && !state.over && tierArm !== t) {
-        disarmTiers(); K.clearToast(); tierArm = t; b.textContent = "Sure?"; chrome();
+        // a key's click has no detail (S8); note and state stay, so a lapse shows the hint as before (S9)
+        disarmTiers(); K.clearToast(); tierArm = t; tierKeys = !(e && e.detail); b.textContent = "Sure?"; chrome();
         tierT = setTimeout(function () { disarmTiers(); chrome(); }, 3000); return;
       }
-      startNew(t); K.toast(TIER_NAME[t] + ": new game");
+      var quit = startNew(t); note = LEVEL[t]; chrome(); K.toast(TIER_NAME[t] + ": new game"); finish(quit);
     });
   });
 
@@ -520,8 +533,15 @@
       text: "Each swipe moves tiles one step." },
     { picture: '<div class="eq">' + tiny(1) + '<span class="op">+</span>' + tiny(2) + '<span class="op">=</span>' + tiny(3) + "</div>",
       text: "1 and 2 make 3. From 3 up, equal tiles join." },
-    { picture: '<div class="eq">' + tiny(3) + tiny(6) + tiny(9) + "</div>", text: "Line up 3, 6, 9 in a row or column, either way round, for a rainbow flush and a power-up." }
+    { picture: '<div class="eq">' + tiny(3) + tiny(6) + tiny(9) + "</div>", text: "" } // stepThree
   ];
+  // S12: step 3 follows the level
+  var LV = { easy: "On Easy, ", medium: "On Medium, ", hard: "On Hard, " };
+  function stepThree() {
+    STEPS[2].text = "Line up 3, 6, 9 in a row or column, either way round, for a rainbow flush. " + LV[E.tierOf(state)] +
+      EARNS[E.tierOf(state)] + ". Easy, Medium and Hard change only how often.";
+  }
+  stepThree();
   function markHowto() { try { if (PR) PR.markHowto(ID); } catch (e) { /* in memory */ } }
   var how = null;
   function openHowto() { if (how) how.open(); }
@@ -529,11 +549,11 @@
   document.addEventListener("DOMContentLoaded", function () {
     var U = ui(); if (!U || !U.howto) return;
     how = U.howto(ID, { title: "Three", steps: STEPS, saved: hadSave,
-      onOpen: function () { flush(); targeting = null; chrome(); },
+      onOpen: function () { flush(); targeting = null; stepThree(); chrome(); },
       onClose: function () { if (!seen) { seen = true; persist(); } } });
   });
-  K.twoStep($("new"), function () { return state.moves > 0 && !state.over; }, function () { startNew(); });
-  $("again").addEventListener("click", function () { snd("tick"); startNew(); });
+  K.twoStep($("new"), function () { return state.moves > 0 && !state.over; }, function () { finish(startNew()); });
+  $("again").addEventListener("click", function () { snd("tick"); finish(startNew()); });
   $("over-view").addEventListener("click", function () { view(true); });
   $("over-undo").addEventListener("click", function () { activate("undo"); boardEl.focus({ preventScroll: true }); });
 
@@ -553,9 +573,22 @@
     s.power = { undo: 1, smash: 2, swap: 1, third: 1 }; s.prev = null; s.over = false;
     state = s; render(false);
   };
-  window.__three = { get state() { return state; }, set state(s) { flush(); state = s; ended = !!s.over; pills = []; render(false); },
+  window.__three = { get state() { return state; }, set state(s) { flush(); state = s; ended = !!s.over; pills = []; swf = swfOf(null, s); render(false); },
     render: function () { render(false); }, settle: flush, busy: function () { return !!finalFn || L.busy(); },
     get ids() { return ids.slice(); }, get base() { return base; }, set base(v) { base = v; }, openHowto: openHowto,
     get viewing() { return viewing; }, set desk(v) { desk = !!v; chrome(); },
-    get tier() { return tier; }, get best() { return best; } };
+    get tier() { return tier; }, get best() { return best; }, get swiped() { return swiped(); }, hints: hints };
+  // every hint line (S1): phone = touch, desk = mouse or keys
+  function hints() {
+    var ph = [START, STUCK, STUCK_UNDO, SUMMARY, TIP], dl = [], keep = targeting, dk = desk, P4 = E.POWERS.map(function (p) { return { power: p }; });
+    E.TIERS.forEach(function (t) { ph.push(armLine(t), armLine(t, 1), LEVEL[t]); E.POWERS.forEach(function (p) { ph.push(NAME[p] + ": " + EARN_SHORT[t]); }); });
+    for (var k in WHY) ph.push(WHY[k]);
+    P4.forEach(function (x) { ph.push(earned([x])); }); ph.push(earned(P4.slice(1, 3)), earned(P4.slice(1)));
+    ["smash", "swap", "third", "swap"].forEach(function (n, i) {
+      targeting = { name: n, picks: i > 2 ? [0] : [], cur: -1 };
+      desk = false; ph.push(targetHint()); desk = true; dl.push(targetHint());
+    });
+    targeting = keep; desk = dk;
+    return { phone: ph, desk: dl };
+  }
 })();

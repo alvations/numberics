@@ -27,7 +27,9 @@ const on = (tier) => Object.assign({}, N, { newGame: (seed) => N.newGame(seed, 4
 t("Hard is the default: no tier field, and newGame(seed, 4, 'hard') is newGame(seed) exactly", () => {
   for (let sd = 1; sd <= 50; sd++) { eq(N.newGame(sd, 4, "hard"), N.newGame(sd)); ok(!("tier" in N.newGame(sd))); }
   eq(N.tierOf(N.newGame(1)), "hard"); eq(N.tierOf(N.newGame(1, 4, "easy")), "easy");
-  eq(N.TIERS, TIERS); eq(N.REACH, { easy: 3, medium: 1, hard: -1 });
+  eq(N.TIERS, TIERS); eq(N.REACH, { easy: 2, medium: 1, hard: -1 });
+  // TRIAGE6 S10: Easy's own floor is 34 (index 8); Medium and Hard keep 55, and Hard never reads a floor (the old rule)
+  eq(N.floorOf("easy"), 8); eq(N.floorOf("medium"), 9); eq(N.floorOf("hard"), 9);
 });
 t("Hard replays the rules before the tiers: 1000 random moves and power-ups hash as the pre-O-12 engine did", () => {
   // hashes recorded from the engines at commit 9434c7d (before O-12 and O-13), the same driver as tests/test.js
@@ -70,12 +72,14 @@ t("the tier only decides who pays: from the same board a move joins the same til
 });
 
 // ---- what each tier pays (index 9 shows 55, 10 shows 89, 11 shows 144, 12 shows 233) ----
-t("payFrom: the lowest index a join must make to pay (floor 55 on every tier)", () => {
+t("payFrom: the lowest index a join must make to pay (floor 55 on Medium and Hard, 34 on Easy: TRIAGE6 S10)", () => {
   eq(N.payFrom(board([[12, 0, 0, 0], Z4, Z4, Z4], {}, "hard")), 13, "Hard: a new highest tile");
   eq(N.payFrom(board([[12, 0, 0, 0], Z4, Z4, Z4], {}, "medium")), 11, "Medium: the top tile or the number below it");
-  eq(N.payFrom(board([[12, 0, 0, 0], Z4, Z4, Z4], {}, "easy")), 9, "Easy: the top tile or the three numbers below it");
-  TIERS.forEach(tr => eq(N.payFrom(board([[6, 0, 0, 0], Z4, Z4, Z4], {}, tr)), 9, tr + " floor"));
-  eq(N.payFrom(board([[10, 0, 0, 0], Z4, Z4, Z4], {}, "easy")), 9, "Easy at top 89 still needs 55");
+  eq(N.payFrom(board([[12, 0, 0, 0], Z4, Z4, Z4], {}, "easy")), 10, "Easy: the top tile or the two numbers below it");
+  ["medium", "hard"].forEach(tr => eq(N.payFrom(board([[6, 0, 0, 0], Z4, Z4, Z4], {}, tr)), 9, tr + " floor 55"));
+  eq(N.payFrom(board([[6, 0, 0, 0], Z4, Z4, Z4], {}, "easy")), 8, "Easy floor 34");
+  eq(N.payFrom(board([[9, 0, 0, 0], Z4, Z4, Z4], {}, "easy")), 8, "Easy at top 55 pays from 34");
+  eq(N.payFrom(board([[11, 0, 0, 0], Z4, Z4, Z4], {}, "easy")), 9, "Easy at top 144 pays from 55");
 });
 t("another 233 (89 + 144) and a 144 (55 + 89) at top 233 pay on Medium and Easy, not on Hard", () => {
   TIERS.forEach(tr => {
@@ -85,16 +89,18 @@ t("another 233 (89 + 144) and a 144 (55 + 89) at top 233 pay on Medium and Easy,
     eq(q.state.grid[0], 11); eq(q.awarded.length, tr === "hard" ? 0 : 1, tr + " 144");
   });
 });
-t("a 55 or 89 at top 233 pays on Easy only; a 34 never pays", () => {
+t("an 89 at top 233 pays on Easy only; a 55 or a 34 at top 233 never pays (Easy reach 2)", () => {
   TIERS.forEach(tr => {
     eq(N.move(board([[8, 9, 0, 0], Z4, Z4, [12, 0, 0, 0]], { top: 12 }, tr), "left").awarded.length, tr === "easy" ? 1 : 0, tr + " 89");
-    eq(N.move(board([[7, 8, 0, 0], Z4, Z4, [12, 0, 0, 0]], { top: 12 }, tr), "left").awarded.length, tr === "easy" ? 1 : 0, tr + " 55");
+    eq(N.move(board([[7, 8, 0, 0], Z4, Z4, [12, 0, 0, 0]], { top: 12 }, tr), "left").awarded.length, 0, tr + " 55");
     eq(N.move(board([[6, 7, 0, 0], Z4, Z4, [12, 0, 0, 0]], { top: 12 }, tr), "left").awarded.length, 0, tr + " 34");
   });
 });
-t("below 55 nothing pays on any tier; a new top tile from 55 pays on every tier", () => {
+t("TRIAGE6 S10, the opening: a 34 pays on Easy only; below 34 nothing pays; a new top tile from 55 pays on every tier", () => {
   TIERS.forEach(tr => {
-    eq(N.move(board([[7, 6, 0, 0], Z4, Z4, Z4], { top: 7 }, tr), "left").awarded.length, 0, tr + " 34");
+    eq(N.move(board([[6, 5, 0, 0], Z4, Z4, Z4], { top: 6 }, tr), "left").awarded.length, 0, tr + " 21");
+    eq(N.move(board([[7, 6, 0, 0], Z4, Z4, Z4], { top: 7 }, tr), "left").awarded.length, tr === "easy" ? 1 : 0, tr + " a new top 34");
+    eq(N.move(board([[7, 6, 0, 0], Z4, Z4, [9, 0, 0, 0]], { top: 9 }, tr), "left").awarded.length, tr === "easy" ? 1 : 0, tr + " a 34 at top 55");
     eq(N.move(board([[8, 7, 0, 0], Z4, Z4, Z4], { top: 8 }, tr), "left").awarded.length, 1, tr + " 55");
   });
 });
@@ -359,14 +365,17 @@ t("save: an old save (no tier) loads as Hard, a first visit starts on Medium, th
 });
 t("switching: a different tier starts a new game in it; mid-run it asks Sure? first (as Two)", () => {
   ok(/if \(state\.moves > 0 && !state\.over && tierArm !== t\) \{/.test(game) && /b\.textContent = "Sure\?"/.test(game), "Sure? mid-run");
-  ok(/startNew\(t\); toast\(TIER_NAME\[t\] \+ ": new game"\);/.test(game), "new game in the tier");
-  ok(/"Tap " \+ TIER_NAME\[tierArm\] \+ " again: this ends the run\."/.test(game), "the hint line says why");
+  ok(/var quit = startNew\(t\); note = LEVEL\[t\]; render\(\); toast\(TIER_NAME\[t\] \+ ": new game"\); finish\(quit\);/.test(game), "new game in the tier, its line, the old run finished");
+  // TRIAGE6 S8, S9: the hint names the "Sure?" button and the level; after a key press it says Press, never Tap
+  ok(/: tierArm \? armLine\(tierArm, tierKeys\)/.test(game) && /tierKeys = !\(e && e\.detail\)/.test(game), "the hint line says why");
 });
 t("copy: the How to play row and the tray say how each tier earns, from 55 up; rewards read \"+1 Name\"", () => {
   const how = page.replace(/\s+/g, " ");
-  ok(/from 55 up: on Hard, each new highest tile earns one; on Medium, each join that makes your top tile or the number below it; on Easy, each join that makes your top tile or one of the three numbers below it\./.test(how), "how-to row");
-  ok(/hard: "Earned by each new top tile from 55\."/.test(game) && /medium: "Earned by a join that makes your top tile or the one below it \(55 up\)\."/.test(game) &&
-     /easy: "Earned by a join that makes your top tile or one of the 3 below it \(55 up\)\."/.test(game), "tray earn line");
+  ok(/from 55 up: on Hard, each new highest tile earns one; on Medium, each join that makes your top tile or the number below it; on Easy, from 34 up, each join that makes your top tile or one of the two numbers below it\. The level changes only this\./.test(how), "how-to row");
+  // TRIAGE6 S1: the tray line is one short line; S12: How to play's third step says how the level in play earns
+  ok(/var EARN_SHORT = \{ hard: "earned by a new top tile from 55\.", medium: "earned by big joins, from 55 up\.", easy: "earned by big joins, from 34 up\." \};/.test(game), "tray earn line");
+  ok(/easy: "a join that makes your top tile or one of the two numbers below it, 34 or more, earns a power-up"/.test(game) &&
+     /\. Easy, Medium and Hard change only how often\./.test(game), "the third step's earn line");
   ok(/"\+1 " \+ PW\[a\.power\]/.test(game) && /toast\("Made " \+ N\.label\(made\) \+ " " \+ plusText\)/.test(game), "+1 Name, Made N");
   [page, game, fs.readFileSync(path.join(root, "tools", "sim-fibonacci.js"), "utf8"), fs.readFileSync(__filename, "utf8")].forEach(s => {
     ok(!/\u2014/.test(s), "no em-dash"); ok(/SPDX-License-Identifier: Apache-2\.0/.test(s), "SPDX");
