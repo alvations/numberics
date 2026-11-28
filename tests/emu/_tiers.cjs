@@ -70,6 +70,9 @@ module.exports = async function ({ browser, url, ck, shot }, cfg) {
   // 3. mid-run: Hard asks Sure? first, the hint says why (one line); the second tap starts a Hard game
   // S9: the hint names the button as it now reads, and when the Sure? lapses the hint says what it said before (here a
   // tray line); S8: Enter on the focused button says Press, never Tap
+  // the six random moves on Easy can earn a power-up; with stock, the tap would arm it instead of explaining. Empty the
+  // stock first so the slot always explains (the check is about the hint, not the reward)
+  await p.evaluate(new Function("const a = window." + api + ", s = JSON.parse(JSON.stringify(a.state)); for (const k in s.power) s.power[k] = 0; a.state = s;"));
   await p.click("#tray .pw:nth-child(3)", { force: true });
   const hintBefore = await p.textContent("#hint");
   await p.click('#diff button[data-diff="hard"]');

@@ -20,6 +20,13 @@ agent given one brief below; nothing to install.
 5. House rules for every reviewer: no em-dashes, no AI model identifier, no attribution lines, concrete and
    reproducible findings (game, view, steps, what happened, what was expected).
 
+## The copy check (O-20, panel round 3: every round that reviews words a player reads)
+
+Earlier rounds checked copy for size and truth and passed lines that meant nothing to a stranger. Every line is now
+checked six ways: **stranger** (makes sense to someone who never played), **specific** (says what you do in this game,
+not a menu label), **sentence** (a sentence, not labels joined by dots), **adds something** (does not repeat the line
+above it), **phone size** (readable on a phone card), and **no self-grading** (a reviewer never grades copy they wrote).
+
 ## The device matrix (O-14, O-15, O-16: part of every QA and QC round)
 
 Every player reviewer and the critic check every page (the games page and every live game) on these devices, using
@@ -50,7 +57,7 @@ device, `DEVICES_LARGE=1` adds Larger text on every device). Reviewers still loo
 - The **three player reviewers wipe memory**: they do not read earlier reviews or the source. First impressions
   only stay honest if they are first.
 
-## The five briefs
+## The seven briefs
 
 1. **Harsh-impartial critic** (`REVIEW<N>.md`): recurring, harsh but fair. Reads code, tests and prior reviews.
    Situates this pass against prior verdicts, checks every prior finding was really fixed, hunts correctness
@@ -70,3 +77,15 @@ device, `DEVICES_LARGE=1` adds Larger text on every device). Reviewers still loo
    finding a game, How to play, readability, tap targets, motion, settings, replay value (trophies, dailies, streaks)
    and frustrations. Also answers ORDER-BRIEF.md with timings and judges the O-6 defaults. Ends with numbered
    findings and a score out of 10 per age group.
+6. **Game studio marketer** (`REVIEW_MARKETING<N>.md`, owner, 28 Nov, O-20): a growth and store-page marketer from
+   a casual mobile games studio. Judges how Numberics presents itself to people who have not played yet: link previews
+   on X, LinkedIn, WhatsApp, iMessage, Slack and Facebook, the games page as a landing page, titles, taglines and
+   card copy. Asks what earns the tap, what a stranger needs to know first, and what is noise; benchmarks against how
+   well-known puzzle games present themselves (without copying anyone's look). Never proposes a claim the game does not
+   back up, dark patterns or false urgency. Ends with ranked recommendations and a score out of 10.
+7. **Social media marketer** (`REVIEW_SOCIAL<N>.md`, owner, 28 Nov, O-20): runs organic social for consumer apps and
+   casual games. Judges how a shared link reads on each network (X hides the title and description on phone cards and
+   lays the domain over the image; LinkedIn and iMessage show only the title; WhatsApp and Slack about 100 characters
+   of description), what stops a thumb mid-scroll, and the post text that goes with a share. Works with the game
+   studio marketer (brief 6): each drafts independently, then they reconcile into one set of copy. Same limits: every
+   claim true of the game, no dark patterns, no hype the games cannot back.

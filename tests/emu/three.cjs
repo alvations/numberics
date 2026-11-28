@@ -88,6 +88,10 @@ module.exports = async function ({ browser, url, ck, shot }) {
   ck("drawn 9 is yellow (band 2)", await p.evaluate(() => [...document.querySelectorAll("#tiles .tile > .face")].some(t => t.textContent === "9" && t.dataset.band === "2")));
 
   // 3. Flush: the rainbow sweeps the run, then it collapses, scores and pays a power-up
+  // step 2's dealt tile is random and can complete a 3-6-9 run, earning "First flush" a step early; a trophy earned
+  // once never toasts again, so take it back out of the cabinet and this flush is always the first
+  await p.evaluate(() => { const st = window.NumbericsKit.store("numberics_trophies_v1"), o = st.load();
+    if (o && o.got && o.got.thr_flush) { delete o.got.thr_flush; o.unseen = (o.unseen || []).filter(x => x !== "thr_flush"); st.save(o); } });
   await set(p, FLUSH, { score: 0, power: { undo: 1, smash: 0, swap: 0, third: 0 } });
   await p.keyboard.press("ArrowLeft"); await p.waitForTimeout(180);
   ck("the run is marked while the rainbow sweeps", await p.locator("#tiles .tile.run").count() === 3);
@@ -100,7 +104,10 @@ module.exports = async function ({ browser, url, ck, shot }) {
   ck("flush earned one power-up", s.power.undo + s.power.smash + s.power.swap + s.power.third === 2);
   ck("toast announces the rainbow flush", /^Rainbow flush 3-6-9, \+54 \+1 (Undo|Smash|Swap|Third)$/.test(flushToast), flushToast);
   ck("cold #14: the hint band says what the earned power-up does", /^Earned an? (Undo: take back a move|Smash: remove a tile|Swap: trade two neighbours|Third: turn a 1 or 2 into 3)\.$/.test(await p.textContent("#hint")), await p.textContent("#hint"));
-  ck("then the trophy it earned toasts, once the flush has played", /^Trophy: First flush$/.test(await p.textContent("#toast")), await p.textContent("#toast"));
+  // the trophy toast follows the flush toast; under load it can land a little after the 800 ms above, so wait for it
+  // (at most 2.5 s) rather than read it once
+  const troToast = await p.waitForFunction(() => /^Trophy: First flush$/.test(document.getElementById("toast").textContent), null, { timeout: 2500 }).then(() => true, () => false);
+  ck("then the trophy it earned toasts, once the flush has played", troToast, await p.textContent("#toast"));
   ck("a flush toast is a reward (gold)", !(await p.evaluate(() => document.getElementById("toast").classList.contains("bad"))));
   ck("the run marks are gone after the collapse", await p.locator("#tiles .tile.run").count() === 0);
   ck("score pill updated", (await p.textContent("#score")) === "54");

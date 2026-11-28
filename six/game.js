@@ -346,18 +346,25 @@
     persist(); render();
     if (r.solved) { // trophies (REDESIGN.md 8.4); the made line is the moment, so a trophy toast follows it
       var L = E.line(state), n = signs(state.cur);
-      report("solve", { tier: L.t, helped: !!state.helped, sqrt: n.sqrt, fact: n.fact, mode: state.mode, round: state.round,
+      var got = report("solve", { tier: L.t, helped: !!state.helped, sqrt: n.sqrt, fact: n.fact, mode: state.mode, round: state.round,
         streak: runs[mode].streak, daily: state.mode === "daily" });
+      if (got.length) lastTro = { at: Date.now(), ids: got };
     }
     return true;
   }
   var played = false;
+  // a trophy a made line earned is toasting for a moment (2.2 s); if the end card opens in that moment, the trophy moves
+  // onto the card as a pill and the toast goes, so nothing ever covers the card (R7)
+  var lastTro = { at: 0, ids: [] }, TOAST_MS = 3000;
   // the end of a Climb round, a Climb run or the Daily: the card is up first, so a trophy shows as a pill on it (R7)
   function endRun(revealed) {
     // D9 (TRIAGE4): a Daily counts as finished (trophies, the Today chip, the streak) only when all six lines were
     // made; one given up with Show answer is not made. An unfinished Daily ends as "daily-open", daily:false.
     var daily = state.mode === "daily", full = daily && E.dailyDone(state);
     var ids = report("end", { mode: daily && !full ? "daily-open" : state.mode, solved: state.solved, round: state.round, daily: full });
+    if (lastTro.ids.length && Date.now() - lastTro.at < TOAST_MS) ids = lastTro.ids.concat(ids.filter(function (id) { return lastTro.ids.indexOf(id) < 0; }));
+    lastTro = { at: 0, ids: [] };
+    K.clearToast(); // at once: kit.js would also hide it within 60 ms of the card showing, but never let it sit on the card
     TR && TR.pills ? TR.pills($("over-pills"), ids) : null;
     // the Today chip keeps the day's best: the fewest power-ups used (a replay of the Daily can only improve it)
     if (full) { try { if (PG) PG.daily("six", "6 made" + (state.used ? " · " + state.used + " power-up" + (state.used === 1 ? "" : "s") : ""), { score: state.used | 0, low: true }); } catch (e) { /* no card line */ } }
