@@ -44,6 +44,17 @@ t("every live game in games.json is published, Two at two/", () => {
   ok(games.every(g => fs.existsSync(path.join(site, g.path, "index.html"))), "missing game page");
 });
 
+t("every link-preview image a page names is published where it says (O-20)", () => {
+  const SITE = "https://alvations.github.io/numberics/", miss = [];
+  for (const f of ["index.html"].concat(JSON.parse(fs.readFileSync(path.join(ROOT, "games.json"), "utf8")).filter(g => g.status === "live").map(g => g.path + "index.html"))) {
+    const html = fs.readFileSync(path.join(site, f), "utf8");
+    for (const m of html.matchAll(/<meta (?:property|name)="(?:og:image|twitter:image)" content="([^"]+)">/g)) {
+      if (!m[1].startsWith(SITE) || !fs.existsSync(path.join(site, m[1].slice(SITE.length)))) miss.push(f + " -> " + m[1]);
+    }
+  }
+  ok(miss.length === 0, miss.join(", "));
+});
+
 t("a failing beta keeps the published beta (never deletes it)", () =>
   ok(/--branch gh-pages[\s\S]*cp -r old\/beta _site\/beta/.test(yml), "no keep-beta step"));
 

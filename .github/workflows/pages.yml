@@ -55,6 +55,7 @@ jobs:
               [ -e "$f" ] && cp -r "$f" "$out/"
             done
             cp -r "$src/shared" "$src/screenshots" "$out/"
+            [ -d "$src/og" ] && cp -r "$src/og" "$out/"   # the link-preview images (O-20)
             [ -d "$src/two" ] && cp -r "$src/two" "$out/"
             for p in $(cd "$src" && node -e 'require("./games.json").filter(g => g.status === "live" && g.path).forEach(g => console.log(g.path))'); do
               cp -r "$src/$p" "$out/"

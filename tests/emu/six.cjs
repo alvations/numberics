@@ -526,7 +526,7 @@ module.exports = async function ({ browser, url, ck, shot }) {
   ck("six_daily: finish the Daily Six (all six made)", await has(p, "six_daily") && await has(p, "fam_daily"));
   ck("D9: the card says done", (await p.textContent("#over-title")) === "Daily Six done");
   ck("end card: the trophy is a pill on the card", await p.isVisible('#over-pills .trophy[data-trophy="six_daily"]'));
-  ck("end card: no toast over it", !(await p.locator("#toast.on").count()));
+  ck("end card: no toast over it", !(await p.locator("#toast.on").count()), await p.evaluate(() => { const t = document.getElementById("toast"); return t.className + " / " + t.textContent; }));
   ck("Today: the Daily line is written with its score", await p.evaluate(() => { NumbericsKit.flush(); const d = JSON.parse(localStorage.getItem("numberics_progress_v1")).daily; const e = d[Object.keys(d)[0]].six; return window.NumbericsProgress.today().six === "6 made" && e.s === 0 && e.low === true; }));
   ck("music ducks under the end card", await p.evaluate(() => window.__duck[window.__duck.length - 1] === true));
   await shot(p, "end-pill");

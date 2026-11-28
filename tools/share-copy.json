@@ -1,0 +1,69 @@
+{
+  "_about": "Share copy (O-20): the image lines (tools/og.cjs) and the title and description (tools/share.cjs) of every page. Written by the panel marketers, docs/reviews/REVIEW_MARKETING*.md and REVIEW_SOCIAL*.md; every line true of its game. Final copy: docs/reviews/REVIEW_MARKETING_JOINT.md (both marketers), truth-checked in REVIEW_SHARE3_GAMEPLAY.md. Owner, 28 Nov: the image headline is each game's own card line (games.json blurb) and home \"Ten number games.\"; no second line.",
+  "home": {
+    "headline": "Ten number games.",
+    "line": "",
+    "title": "Numberics: ten free number games that play in your browser",
+    "description": "Free, no ads, no sign-up. Sudoku, a 2048 with no finish line and four games against the computer."
+  },
+  "fibonacci": {
+    "headline": "Join neighbours in the Fibonacci run.",
+    "line": "",
+    "title": "Fibonacci: 2048, but tiles follow 1, 2, 3, 5, 8 · Numberics",
+    "description": "Free, no ads, no sign-up. Slide tiles: 3 and 5 make 8, 5 and 8 make 13, and there is no top tile."
+  },
+  "two": {
+    "headline": "2048 with no top tile.",
+    "line": "",
+    "title": "Two: 2048 with no finish line · Numberics",
+    "description": "Free, no ads, no sign-up. Join tiles past 2048 to 4096 and on, with power-ups from big joins."
+  },
+  "three": {
+    "headline": "Count in threes, make rainbow rows.",
+    "line": "",
+    "title": "Three: line up 3, 6 and 9 to clear them · Numberics",
+    "description": "Free, no ads, no sign-up. Line up 3, 6 and 9 and they clear for big points."
+  },
+  "four": {
+    "headline": "Four in a row, or four that make ten.",
+    "line": "",
+    "title": "Four: four in a row, with numbered discs · Numberics",
+    "description": "Free, no ads, no sign-up. A row of four adding to 10 wins too, if you finish it and two discs are yours."
+  },
+  "five": {
+    "headline": "Add tile onto tile; at five it bursts.",
+    "line": "",
+    "title": "Five: burst both of the computer's tiles to win · Numberics",
+    "description": "Free, no ads, no sign-up. Add one tile onto another; at 5 or more it bursts. Best of five rounds."
+  },
+  "six": {
+    "headline": "Put signs between numbers to make six.",
+    "line": "",
+    "title": "Six: can you make 8 8 8 equal 6? · Numberics",
+    "description": "Free, no ads, no sign-up. Use + − × ÷, roots and ! to make 6, then 66 and 666. Six new puzzles a day."
+  },
+  "seven": {
+    "headline": "Drop discs; a number pops when it fits.",
+    "line": "",
+    "title": "Seven: drop numbered discs, set off chains of pops · Numberics",
+    "description": "Free, no ads, no sign-up. A disc pops when its number matches the length of its line across or down."
+  },
+  "nine": {
+    "headline": "Take from the heaps. Take the last to win.",
+    "line": "",
+    "title": "Nine: take the last dot to beat the computer · Numberics",
+    "description": "Free, no ads, no sign-up. Take dots from the tiles in turn; whoever takes the last one wins. Best of five."
+  },
+  "fifteen": {
+    "headline": "Pick three numbers that make fifteen.",
+    "line": "",
+    "title": "Fifteen: pick three that make 15 before the computer · Numberics",
+    "description": "Free, no ads, no sign-up. Take turns picking 1 to 9; the first to hold three that add up to 15 wins."
+  },
+  "sudoku": {
+    "headline": "The classic 9 by 9. One answer only.",
+    "line": "",
+    "title": "Sudoku: the classic 9 by 9, with a new puzzle every day · Numberics",
+    "description": "Free, no ads, no sign-up. Three difficulties, undo, and every puzzle has exactly one answer."
+  }
+}
