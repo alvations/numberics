@@ -16,8 +16,6 @@
     { id: "tune", label: "Tune", desc: "Choose your next disc's number." },
   ];
   var RULE = "Four in a row, or four that make ten."; // one line on every phone (O-14); How to play has the rest
-  // round 3 (cold blocker, critic #1): what a drop would open, said in the hint line for the aimed column
-  // TRIAGE6 S1 (craft #1, critic S-1): every line fits one line on the narrowest phone with Larger text (Pixel 4)
   var MARK = { above: "Dropping here gives it the win on top.", any: "Dropping here lets the computer win.",
                some: "Red dashed ring: a drop there lets it win.", two: "Two blue rings: you can block only one." };
   var SHOW_THREATS = { easy: true, medium: true, hard: false }; // round 2 (cold #5): Hard keeps its ambushes
@@ -44,7 +42,6 @@
 
   var saved = store.load();
   var rec = okRec(saved && saved.rec);
-  // REDESIGN.md 1.3: a first visit (no saved state) starts on Easy; a saved choice is always kept
   var level = saved && F.LEVELS.indexOf(saved.level) >= 0 ? saved.level : "easy";
   var state = saved && valid(saved.state) ? saved.state : F.newGame(K.freshSeed(), { level: level });
   var counted = !!(saved && saved.counted);       // this game's result is already in the record
@@ -111,7 +108,6 @@
     layer.finish(); M.together(function () { beats.finish(); sounds.finish(running); });
     if (lineAnim) { try { lineAnim.finish(); } catch (e) { /* gone */ } lineAnim = null; }
   }
-  // a disc lands after its fall: the land sound and tap at impact; the reward chime; the line for a winning drop
   function landed(rows, r) {
     var t = M.reduced() ? 0 : M.fallMs(rows);
     sounds.sound(t, function () { sfx("land"); sfx("buzz", "tap"); if (r.award) sfx("power"); });
@@ -166,7 +162,6 @@
     var th = F.threats(state); return th.filter(function (x) { return landing(x % COLS) === x; }).length;
   }
 
-  // the board's marks: slot classes and the disc classes. Touches classes only; never creates a disc.
   function renderBoard() {
     var over = state.over, winCells = {};
     if (over && over.line) over.line.forEach(function (x) { winCells[x] = 1; });
@@ -255,17 +250,14 @@
     var o = state.over; if (!o) return;
     var title = o.winner === 1 ? "You win" : o.winner === 2 ? "The computer wins" : "Draw";
     viewing = false;
-    // R8: "<Result> · <tally>"; a ten-line spells out its sum so nobody has to add it up
     var how = o.type === "ten" ? o.line.map(function (x) { return state.num[x]; }).join(" + ") + " = 10"
       : o.type === "colour" ? "Four in a row" : "Board full";
     var r = rec[state.level] || rec[level];
     $("over-title").textContent = title;
-    // R16: the tally reads "You 2 : 1 Computer" (this level's record)
     $("over-text").textContent = how + " · You " + r.w + " : " + r.l + " Computer" + (r.d ? " · " + r.d + " drawn" : "");
     try { if (TR) TR.pills($("tro"), troIds); } catch (e) { /* trophies are a nicety */ }
     var gen = state.moves;
     clearTimeout(overTimer);
-    // R13: the winning line shows on the bare board first, then the card
     overTimer = setTimeout(function () { overTimer = null; if (state.over && state.moves === gen && !viewing) card(); }, OVER_DELAY);
   }
   function card() { // one end-card pattern: the card shows and its primary button takes the focus
@@ -283,7 +275,6 @@
     if (!on && state.over) card();
     else { duck(false); boardEl.focus(); }
   }
-  // the game's result: counted once in the record, and reported once to the trophies (REDESIGN.md 8.4)
   function finish(r) {
     if (!state.over || counted) return;
     var o = state.over, rr = rec[state.level] || rec[level];
@@ -321,7 +312,6 @@
   function scheduleCpu() {
     clearTimeout(cpuTimer);
     var gen = state.moves, seed = state.seed;
-    // the think pause is a pause, not motion: kept under reduced motion (REDESIGN.md 5.5)
     cpuTimer = setTimeout(function () {
       cpuTimer = null;
       if (state.turn !== 2 || state.over || state.moves !== gen || state.seed !== seed) return; // stale
@@ -428,7 +418,6 @@
     if (sheetOpen()) return; // no key reaches the game while a sheet is open
     var tag = (e.target && e.target.tagName) || "";
     if (e.key === "Escape") { if (targeting) { targeting = null; render(); } else if (viewing) view(false); return; }
-    // R17: a key on a focused link or form control belongs to that control (Enter on a games-row link navigates)
     if (tag === "A" || tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA" || tag === "SUMMARY") return;
     if (viewing && (e.key === "Enter" || e.key === " ") && tag !== "BUTTON") { e.preventDefault(); view(false); return; }
     var digit = ["1", "2", "3", "4"].indexOf(e.key);
@@ -456,10 +445,8 @@
   function startNew(lv) {
     clearTimeout(cpuTimer); cpuTimer = null; clearTimeout(overTimer); overTimer = null;
     settle();
-    // R12: quitting a live game you have dropped in counts as a loss (on the level it was played at)
     var quit = inProgress() && !counted;
     if (quit) { (rec[state.level] || rec[level]).l++; counted = true; }
-    // the opener alternates only after a game that counted, so New game can never re-roll who opens
     var first = state.over || counted ? 3 - (state.first || 1) : (state.first || 1);
     targeting = null; note = ""; level = lv || level; counted = false; cursor = 3; viewing = false;
     troIds = []; troSaid = false; lineShown = false; hideLine(); duck(false);
@@ -472,8 +459,6 @@
   var QUIT = "Sure? Counts as a loss";
   K.twoStep($("new"), inProgress, function () { sfx("tick"); startNew(); }, QUIT);
   $("again").addEventListener("click", function () { sfx("tick"); startNew(); });
-  // R10/R12: a level switch mid-game uses the same two-step "Sure?" as New game. The level button is too narrow
-  // for the whole warning at 320px, so it says "Sure?" and the hint line says what it costs.
   var LEVEL_QUIT = "Sure? Switching level counts this game as a loss.", levelNoteT = null;
   Array.prototype.forEach.call($("levels").children, function (b) {
     var lv = b.getAttribute("data-level");
@@ -492,7 +477,6 @@
   });
   $("over-view").addEventListener("click", function () { sfx("tick"); view(true); });
 
-  // ---- how to play (REDESIGN.md 1.3, 9.4): three drawn steps in a sheet; opens by itself once on a first visit ----
   function md(n, who) { return '<span class="md" style="--h2:' + (who === 1 ? "var(--accent)" : who === 2 ? "var(--cool)" : "var(--cell)") + '">' + (n || "") + "</span>"; }
   function well(cells) { return '<div class="mg" style="grid-template-columns:repeat(5,20px)">' + cells.map(function (x) { return md(x[0], x[1]); }).join("") + "</div>"; }
   var STEPS = [
@@ -503,7 +487,6 @@
     { picture: well([[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [1, 1], [0, 0], [0, 0], [0, 0], [4, 1], [1, 2], [2, 1], [3, 2]]),
       text: "Or four in a row that add up to ten, two of them yours." }
   ];
-  // the family's one sheet (shared/howto.js, TRIAGE4 D8): it opens by itself once, never with a saved game
   var how = null;
   function howto() { if (how) how.open(); }
   document.addEventListener("DOMContentLoaded", function () {
@@ -516,7 +499,6 @@
   if (state.over) { lineShown = true; renderBoard(); drawLine(false); showOver(); clearTimeout(overTimer); overTimer = null; card(); }
   else if (state.turn === 2) scheduleCpu();
 
-  // Screenshot hook (tools/shots.cjs): a fixed, representative mid-game. Not reachable from the UI.
   window.__demo = function () {
     try { if (window.NumbericsUI && window.NumbericsUI.open()) window.NumbericsUI.close(); } catch (e) { /* no sheet */ }
     clearTimeout(cpuTimer); cpuTimer = null; targeting = null; settle();
