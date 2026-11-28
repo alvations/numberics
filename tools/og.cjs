@@ -18,6 +18,9 @@ const srv = http.createServer((q, r) => {
   r.writeHead(200, { "content-type": types[path.extname(f)] || "application/octet-stream" }); r.end(fs.readFileSync(f));
 });
 const W = 1200, H = 630;
+// drawn at 2x (2400x1260): LinkedIn, Facebook and X scale and recompress what they fetch, and a 1x card looked soft in
+// LinkedIn's Post Inspector (owner, 28 Nov). JPEG keeps a 2x card under WhatsApp's ~300 KB limit (a 2x PNG is not).
+const SCALE = +(process.env.OG_SCALE || 2), FMT = process.env.OG_FMT || "jpeg", Q = +(process.env.OG_Q || 92), EXT = FMT === "png" ? ".png" : ".jpg";
 const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 // the words on every card: tools/share-copy.json (the headline per page; its "line" stays "" on purpose: panel round 3
 // dropped the second line, unreadable at phone size, and tests/test-share.js keeps it empty), owned by the panel
@@ -109,20 +112,20 @@ if (require.main !== module) { module.exports = { stamp }; return; }
   const b = await chromium.launch();
   let bad = 0;
   async function render(file, card) {
-    const ctx = await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1, colorScheme: "dark", reducedMotion: "reduce" });
+    const ctx = await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: SCALE, colorScheme: "dark", reducedMotion: "reduce" });
     const p = await ctx.newPage(); const errs = []; p.on("pageerror", e => errs.push(e.message));
     await p.goto(base + "og/"); // any same-origin URL: the card is written in place so its styles and scripts load
     await p.setContent(page(base, card), { waitUntil: "load" });
     await p.waitForTimeout(250);
-    await p.screenshot({ path: file, type: "png" });
+    await p.screenshot(FMT === "png" ? { path: file, type: "png" } : { path: file, type: "jpeg", quality: Q });
     if (errs.length) { bad++; console.log("ERR", path.basename(file), errs.join("|")); }
     console.log("wrote", path.relative(root, file), (fs.statSync(file).size / 1024).toFixed(0) + " KB");
     await ctx.close();
   }
-  if (!ids.length || ids.includes("home")) await render(path.join(out, "home.png"), homeCard(all));
+  if (!ids.length || ids.includes("home")) await render(path.join(out, "home" + EXT), homeCard(all));
   for (const g of all.filter(g => !ids.length || ids.includes(g.id))) {
     // the real board, in its demo state, at 2x on a phone (the board the player sees first)
-    const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: "dark", reducedMotion: "reduce" });
+    const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, colorScheme: "dark", reducedMotion: "reduce" });
     const p = await ctx.newPage();
     await p.addInitScript(() => { try { localStorage.setItem("numberics_seen_howto", "1"); } catch (e) {} });
     await p.goto(base + g.path);
@@ -133,7 +136,7 @@ if (require.main !== module) { module.exports = { stamp }; return; }
     await p.waitForTimeout(100);
     const shot = await p.locator("#board").screenshot({ type: "png" });
     await ctx.close();
-    await render(path.join(out, g.id + ".png"), gameCard(g, shot));
+    await render(path.join(out, g.id + EXT), gameCard(g, shot));
   }
   if (!ids.length && !process.env.OG_OUT && !bad) fs.writeFileSync(path.join(out, "STAMP"), stamp() + "\n"); // only a full run is current
   await b.close(); srv.close(); process.exit(bad ? 1 : 0);

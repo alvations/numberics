@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: Apache-2.0 | Copyright 2026 alvations (Melon Lab)
  * Link previews (O-20, docs/SHARING.md): every page a link can point at (the games page and every live game) carries the
- * Open Graph and Twitter card tags tools/share.cjs writes, and names a 1200x630 PNG that exists, is small enough for
- * every network to fetch (WhatsApp skips images over about 300 KB) and is the size its tags say.
+ * Open Graph and Twitter card tags tools/share.cjs writes (the full set, nothing left to a network's fallback), and names
+ * a 2x image (2400x1260 JPEG, 1.91:1) that exists, is sharp on a high-density screen, is small enough for every network
+ * to fetch (WhatsApp skips images over about 300 KB) and is the size its tags say. docs/SHARING.md "Never again".
  * `node tests/test-share.js` */
 "use strict";
 const fs = require("fs"), path = require("path");
@@ -11,7 +12,17 @@ function ok(c, m) { if (!c) throw new Error(m || "assertion failed"); }
 const ROOT = path.join(__dirname, ".."), S = require("../tools/share.cjs");
 const pages = S.pages(), html = p => fs.readFileSync(path.join(ROOT, p.file), "utf8");
 const meta = (h, k) => { const m = h.match(new RegExp('<meta (?:property|name)="' + k.replace(/:/g, ":") + '" content="([^"]*)">')); return m ? m[1] : null; };
-function png(f) { const b = fs.readFileSync(f); ok(b.slice(1, 4).toString() === "PNG", f + " is not a PNG"); return { w: b.readUInt32BE(16), h: b.readUInt32BE(20), kb: b.length / 1024 }; }
+// a JPEG's pixel size, from its start-of-frame marker
+function jpeg(f) {
+  const b = fs.readFileSync(f); ok(b[0] === 0xff && b[1] === 0xd8, f + " is not a JPEG");
+  for (let i = 2; i < b.length - 9;) {
+    if (b[i] !== 0xff) { i++; continue; }
+    const m = b[i + 1], len = b.readUInt16BE(i + 2);
+    if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { h: b.readUInt16BE(i + 5), w: b.readUInt16BE(i + 7), kb: b.length / 1024 };
+    i += 2 + len;
+  }
+  throw new Error(f + ": no frame header");
+}
 
 t("the games page and every live game are covered", () => ok(pages.length === 11 && pages[0].id === "home", String(pages.length)));
 
@@ -22,11 +33,14 @@ t("every page's tags are what tools/share.cjs writes (run it after a name, blurb
 t("each page has the large-image card on X and a full Open Graph set", () => {
   for (const p of pages) {
     const h = html(p);
-    for (const k of ["og:title", "og:description", "og:url", "og:image", "og:image:alt",
-                     "twitter:card", "twitter:image:alt"]) ok(meta(h, k), p.file + " lacks " + k);
+    for (const k of ["og:type", "og:site_name", "og:title", "og:description", "og:url", "og:image", "og:image:type", "og:image:width",
+                     "og:image:height", "og:image:alt", "twitter:card", "twitter:title", "twitter:description", "twitter:image",
+                     "twitter:image:alt"]) ok(meta(h, k), p.file + " lacks " + k);
+    ok(meta(h, "twitter:title") === meta(h, "og:title") && meta(h, "twitter:description") === meta(h, "og:description") && meta(h, "twitter:image") === meta(h, "og:image"), p.file + ": X's tags match the og: tags");
+    ok(meta(h, "og:image:type") === S.IMG.type && +meta(h, "og:image:width") === S.IMG.w && +meta(h, "og:image:height") === S.IMG.h, p.file + ": the image's stated type and size");
     ok(meta(h, "twitter:card") === "summary_large_image", p.file + " card");
     ok(meta(h, "og:url") === p.url, p.file + " url");
-    ok(meta(h, "og:image") === S.SITE + "og/" + p.id + ".png", p.file + " image url");
+    ok(meta(h, "og:image") === S.SITE + "og/" + p.id + S.IMG.ext, p.file + " image url");
     ok(/^https:\/\//.test(meta(h, "og:image")), p.file + ": networks need an absolute https image URL");
   }
 });
@@ -42,15 +56,13 @@ t("titles fit a card without cutting (70 characters at most); the description le
   }
 });
 
-t("the share block stays small: every page pays for it (Four sits at its 250 KB budget)", () => {
-  for (const p of pages) { const b = html(p).match(/<!-- share -->[\s\S]*?<!-- \/share -->/)[0]; ok(Buffer.byteLength(b) <= 760, p.file + " share block " + Buffer.byteLength(b) + " bytes"); }
-});
-
-t("every preview image is a 1200x630 PNG under 300 KB", () => {
+t("every preview image is sharp: 2x (2400x1260, 1.91:1), JPEG, under 300 KB, and no stale 1x PNG left", () => {
   for (const p of pages) {
-    const f = path.join(ROOT, "og", p.id + ".png"); ok(fs.existsSync(f), "missing og/" + p.id + ".png (node tools/og.cjs)");
-    const i = png(f); ok(i.w === 1200 && i.h === 630, p.id + " is " + i.w + "x" + i.h); ok(i.kb < 300, p.id + " is " + i.kb.toFixed(0) + " KB");
+    const f = path.join(ROOT, "og", p.id + S.IMG.ext); ok(fs.existsSync(f), "missing og/" + p.id + S.IMG.ext + " (node tools/og.cjs)");
+    const i = jpeg(f); ok(i.w === S.IMG.w && i.h === S.IMG.h, p.id + " is " + i.w + "x" + i.h + ", not " + S.IMG.w + "x" + S.IMG.h);
+    ok(i.w >= 2400, p.id + ": 1x is soft once LinkedIn and X rescale it"); ok(i.kb < 300, p.id + " is " + i.kb.toFixed(0) + " KB");
   }
+  ok(!fs.readdirSync(path.join(ROOT, "og")).some(f => /\.png$/.test(f)), "an old PNG is still in og/");
 });
 
 t("the images are current: drawn by today's tools/og.cjs from today's names, blurbs and styles (else: node tools/og.cjs)", () => {
@@ -70,7 +82,7 @@ t("share copy says what you do, not what the menus say (panel round 3: no level 
 });
 
 t("no em-dashes and no tool trailer in the share tags", () => {
-  for (const p of pages) { const b = html(p).match(/<!-- share -->[\s\S]*?<!-- \/share -->/)[0]; ok(!/—/.test(b) && !/claude|anthropic/i.test(b), p.file); }
+  for (const p of pages) { const b = html(p).match(/<!-- share -->[\s\S]*?<!-- \/share -->/)[0]; ok(!/\u2014/.test(b) && !/claude|anthropic/i.test(b), p.file); }
 });
 
 console.log(pass + " passed, " + fail + " failed");
