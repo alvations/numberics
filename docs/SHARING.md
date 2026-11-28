@@ -13,16 +13,28 @@ What X, LinkedIn, WhatsApp, iMessage, Slack, Discord, Telegram and Facebook show
   "<Name>: <hook> · Numberics", at most 70 characters; descriptions open with "Free, no ads, no sign-up." and stay
   under 130 characters (WhatsApp and Slack show about 100).
 - **Tags:** `node tools/share.cjs` writes the Open Graph block (title, description, url, image, image alt) and
-  `twitter:card`, `twitter:image:alt` (X reads the og: tags for the rest); the block stays under 760 bytes because every
-  page pays for it and Four sits at its 250 KB budget. No image size tags: re-scrape on Facebook after a deploy between `<!-- share -->` and `<!-- /share -->` of every page. Run it after any copy change.
-- **Images:** then `NODE_PATH=$(npm root -g) node tools/og.cjs` draws `og/home.png` and `og/<id>.png` (1200x630, under
-  300 KB): each game's real board beside its name and headline, in the Dark identity. Two's card uses a board made for
+  `twitter:card`, `twitter:image:alt` (X reads the og: tags for the rest); the full set, never left to a network's fallback (see "Never again") between `<!-- share -->` and `<!-- /share -->` of every page. Run it after any copy change.
+- **Images:** then `NODE_PATH=$(npm root -g) node tools/og.cjs` draws `og/home.jpg` and `og/<id>.jpg` (2x: 2400x1260,
+  JPEG, under 300 KB; the board is captured at 3x): each game's real board beside its name and headline, in the Dark identity. Two's card uses a board made for
   the preview (its demo tops out at 128) and Six the empty challenge ("8 8 8, make 6"). `og/STAMP` records what the
   images were drawn from (the copy, the tools, each game's look and page).
 - **Layout rules:** no small print and no URL in the image; the bottom-left corner stays empty because X lays the domain
   over it; a two-sentence headline breaks at its full stop.
+- **Review:** `NODE_PATH=$(npm root -g) node tools/og-mocks.cjs <dir>` draws every preview as X, LinkedIn, WhatsApp
+  (large and small), iMessage and Slack show it on a phone, plus a contact sheet. The panel reviews these, never the
+  raw image alone. The full history (rounds, failures, patches, commits): `docs/reviews/SHARE-AUDIT.md`.
 - **Guards:** `tests/test-share.js` (tags current, every key present, absolute https image URL, 1200x630, under 300 KB,
   images not stale, no menu labels, no second line) and `tests/test-deploy.js` (every image a page names is published). The deploy copies `og/`.
 - Previews show the stable site's URLs on every branch, so a change reaches link previews when it reaches main.
   Networks cache previews: X and LinkedIn refresh on their card validator and Post Inspector; Facebook on its Sharing
   Debugger.
+
+## Never again (owner, 28 Nov)
+1. **Soft image.** The first cards were 1200x630 at 1x; LinkedIn's Post Inspector showed them blurred. Fix: 2x
+   (2400x1260), boards captured at 3x, JPEG quality 92 (126 to 207 KB). Test: every image is 2400x1260, a JPEG, under
+   300 KB, and no 1x PNG is left in og/.
+2. **No card on X.** To save page weight the block had dropped twitter:title, twitter:description, twitter:image,
+   og:type, og:site_name and the image size, relying on X's og: fallback. X showed no card. Fix: the full tag set on
+   every page, its weight paid by moving long comments out of the heaviest page (four/game.js to docs/CODE-NOTES.md).
+   Test: every tag is required, and X's tags must match the og: ones.
+3. **"It shows no preview" right after a deploy** is usually a cached result: re-scrape, or try `?v=N`.

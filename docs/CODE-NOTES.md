@@ -597,3 +597,26 @@ slot; the winning line is drawn through the four centres. A new input finishes t
 applied at once; sounds sit on their own timeline and follow the family's one rule (shared/motion.js, TRIAGE4 D7):
 a new input plays the pending ones at once, one of each, never dropped.
 ```
+
+**Comments moved 28 Nov (link previews, O-20: the share tags cost every page, and Four sat at its 250 KB budget)**
+
+Each is word for word, with the line of code it sat above.
+
+- `var MARK = { above: "Dropping here gives it the win on top.", any: "Dropping here lets the`: round 3 (cold blocker, critic #1): what a drop would open, said in the hint line for the aimed column
+- `var MARK = { above: "Dropping here gives it the win on top.", any: "Dropping here lets the`: TRIAGE6 S1 (craft #1, critic S-1): every line fits one line on the narrowest phone with Larger text (Pixel 4)
+- `var level = saved && F.LEVELS.indexOf(saved.level) >= 0 ? saved.level : "easy";`: REDESIGN.md 1.3: a first visit (no saved state) starts on Easy; a saved choice is always kept
+- `function landed(rows, r) {`: a disc lands after its fall: the land sound and tap at impact; the reward chime; the line for a winning drop
+- `function renderBoard() {`: the board's marks: slot classes and the disc classes. Touches classes only; never creates a disc.
+- `var how = o.type === "ten" ? o.line.map(function (x) { return state.num[x]; }).join(" + ")`: R8: "<Result> · <tally>"; a ten-line spells out its sum so nobody has to add it up
+- `$("over-text").textContent = how + " · You " + r.w + " : " + r.l + " Computer" + (r.d ? " `: R16: the tally reads "You 2 : 1 Computer" (this level's record)
+- `overTimer = setTimeout(function () { overTimer = null; if (state.over && state.moves === g`: R13: the winning line shows on the bare board first, then the card
+- `function finish(r) {`: the game's result: counted once in the record, and reported once to the trophies (REDESIGN.md 8.4)
+- `cpuTimer = setTimeout(function () {`: the think pause is a pause, not motion: kept under reduced motion (REDESIGN.md 5.5)
+- `if (tag === "A" || tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA" || tag === "S`: R17: a key on a focused link or form control belongs to that control (Enter on a games-row link navigates)
+- `var quit = inProgress() && !counted;`: R12: quitting a live game you have dropped in counts as a loss (on the level it was played at)
+- `var first = state.over || counted ? 3 - (state.first || 1) : (state.first || 1);`: the opener alternates only after a game that counted, so New game can never re-roll who opens
+- `var LEVEL_QUIT = "Sure? Switching level counts this game as a loss.", levelNoteT = null;`: R10/R12: a level switch mid-game uses the same two-step "Sure?" as New game. The level button is too narrow
+- `var LEVEL_QUIT = "Sure? Switching level counts this game as a loss.", levelNoteT = null;`: for the whole warning at 320px, so it says "Sure?" and the hint line says what it costs.
+- `function md(n, who) { return '<span class="md" style="--h2:' + (who === 1 ? "var(--accent)`: ---- how to play (REDESIGN.md 1.3, 9.4): three drawn steps in a sheet; opens by itself once on a first visit ----
+- `var how = null;`: the family's one sheet (shared/howto.js, TRIAGE4 D8): it opens by itself once, never with a saved game
+- `window.__demo = function () {`: Screenshot hook (tools/shots.cjs): a fixed, representative mid-game. Not reachable from the UI.
